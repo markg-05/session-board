@@ -130,7 +130,7 @@ export function sceneSessions(index, id, { reportedPhase = () => null, now = Dat
     label: s.label,
     title: s.title,
     badge: isLead ? leadHat : hats.get(s.id),
-    added: s.createdAt ?? now,
+    added: s.createdAt ?? null, // unknown, rather than 'just now', which would hide every phase
     phase: appPhase(s, reportedPhase(s.label), now, staleS),
     source: 'app',
     lead: isLead,

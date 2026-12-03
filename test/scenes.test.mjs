@@ -81,6 +81,13 @@ test("the app's status picks the place", () => {
   assert.deepEqual(place(session('local_x', { working: true, lastActivityAt: min(1), turnEdgeAt: min(3) }), stale), ['desk', 'Working']);
 });
 
+test('a record with no start time still gets its place', () => {
+  const index = indexSessions([session('local_x', { createdAt: null, status: { category: 'blocked', detail: '', needsAction: 'Pick one' } })]);
+  const { sessions } = sceneSessions(index, 'local_x', { now: NOW });
+  const out = derive({ board: 't', now: NOW, staleS: 600, roster: { exists: true, sessions }, queue: null, lease: null });
+  assert.equal(out.actors[0].place, 'door');
+});
+
 test('when sessions share a checkout folder, its hold goes to the orchestrator only', () => {
   const index = indexSessions([
     session('local_root', { label: 'app' }),
