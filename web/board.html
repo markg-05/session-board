@@ -909,7 +909,10 @@ function schedule() {
   timer = setTimeout(tick, document.hidden ? POLL_MS * 5 : POLL_MS);
 }
 let timer = null;
-function wantedScene() { return decodeURIComponent(location.hash.slice(1)) || null; }
+// An address the page can't decode opens the default scene instead.
+function wantedScene() {
+  try { return decodeURIComponent(location.hash.slice(1)) || null; } catch { return null; }
+}
 addEventListener('hashchange', () => { clearTimeout(timer); tick(); });
 
 // ---- projects, orchestrators and zooming -------------------------------------
