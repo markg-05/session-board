@@ -191,7 +191,10 @@ function phase(config, args) {
       say(`${b}: ${r.title || sid} is ${p}${note ? ` (${note})` : ''}`);
     }
   }
-  if (!hits) say(`${label} is ${p}${note ? ` (${note})` : ''}`);
+  if (!hits && !nameOk(label)) {
+    say(`not recorded: the folder name "${label}" has characters the board can't use (letters, digits, . _ - only); pass --id to report against a roster entry`);
+    process.exitCode = 1;
+  } else if (!hits) say(`${label} is ${p}${note ? ` (${note})` : ''}`);
 }
 
 export function main(argv = process.argv.slice(2)) {

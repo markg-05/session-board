@@ -48,6 +48,9 @@ test('unknown phases and bad names are refused; a phase is kept by label without
   assert.equal(sb.run(['roster', 'add', '--board', 'b1', '--id', 'x']).code, 2);
   const unlisted = sb.run(['phase', 'reading', 'the spec'], { SESSION_BOARD_LABEL: 'nobody', SESSION_BOARD_NOW: '2000' });
   assert.equal(unlisted.code, 0);
+  const spaced = sb.run(['phase', 'reading'], { SESSION_BOARD_LABEL: 'My App' });
+  assert.equal(spaced.code, 1);
+  assert.match(spaced.err, /not recorded/);
   const kept = fs.readFileSync(path.join(sb.root, 'state', 'phases', 'nobody'), 'utf8');
   assert.equal(kept, 'phase=reading\nsince=2000\nbeat=2000\nnote=the spec\n');
   sb.done();
