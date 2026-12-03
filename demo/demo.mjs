@@ -131,7 +131,16 @@ function reported(D, id, phase, m, note = '') {
 }
 
 // ---- the night -------------------------------------------------------------------
+// The demo only ever clears a folder it made itself, marked with this file, so
+// pointing it at a real folder can't delete anything.
+const MARKER = '.session-board-demo';
+function ours(D) {
+  if (!fs.existsSync(D) || fs.existsSync(path.join(D, MARKER))) return;
+  if (fs.readdirSync(D).length) throw new Error(`${D} is not empty and wasn't made by the demo; pick a new or empty folder`);
+}
+
 export function teardown(D) {
+  ours(D);
   const file = path.join(D, 'pids.json');
   if (fs.existsSync(file)) for (const pid of JSON.parse(fs.readFileSync(file, 'utf8'))) { try { process.kill(pid, 'SIGTERM'); } catch { /* gone */ } }
   for (const part of ['claude', 'board', 'queue', 'lease', 'projects', 'pids.json', 'config.json']) fs.rmSync(path.join(D, part), { recursive: true, force: true });
@@ -140,6 +149,8 @@ export function teardown(D) {
 
 export function setup(D) {
   teardown(D);
+  fs.mkdirSync(D, { recursive: true });
+  fs.writeFileSync(path.join(D, MARKER), 'Made by session-board demo/demo.mjs. Safe to delete.\n');
   for (const dir of ['claude', 'board', 'queue', 'lease/holds']) fs.mkdirSync(path.join(D, dir), { recursive: true });
   fs.mkdirSync(project(D, 'my-app'), { recursive: true });
   fs.writeFileSync(path.join(D, 'queue', 'slots'), '2\n');
@@ -215,6 +226,7 @@ if (cmd === 'setup' && dirArg) {
 } else if (cmd === 'step' && dirArg && n) {
   step(path.resolve(dirArg), Number(n));
 } else if (cmd === 'teardown' && dirArg) {
+  if (!fs.existsSync(path.join(path.resolve(dirArg), MARKER))) throw new Error(`${dirArg} wasn't made by the demo; not deleting it`);
   teardown(path.resolve(dirArg));
   fs.rmSync(path.resolve(dirArg), { recursive: true, force: true });
 } else if (cmd === undefined || cmd === '--port') {
