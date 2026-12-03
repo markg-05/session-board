@@ -6,17 +6,20 @@ import path from 'node:path';
 import { loadConfig } from './config.mjs';
 import { serve, snapshot } from './server.mjs';
 import { boards, keyValues, readText } from './sources.mjs';
+import { readClaudeSessions } from './claude.mjs';
+import { indexSessions, needsYou } from './scenes.mjs';
 
 export const PHASES = ['reading', 'queued', 'building', 'simulator', 'waiting-for-user', 'implementing', 'done'];
 
 const USAGE = `usage:
+  session-board serve [--port N] [--board <name> | --scene <session id>]
+  session-board list
+  session-board phase [--id <session id>] <phase> [note...]
+  session-board snapshot [--board <name> | --scene <session id>]
   session-board roster add --board <name> --id <session id> --title <text> --label <worktree folder> [--badge <word>]
   session-board roster remove --board <name> --id <session id>
   session-board roster clear --board <name>
   session-board roster list [--board <name>]
-  session-board phase [--id <session id>] <phase> [note...]
-  session-board serve [--board <name>] [--port N]
-  session-board snapshot [--board <name>]
 
 phases: ${PHASES.join(' ')}`;
 
@@ -64,6 +67,44 @@ function pickBoard(config, board) {
   const all = boards(config.stateDir);
   if (all.length === 1) return all[0];
   throw new UsageError(all.length ? `pick a board with --board: ${all.join(', ')}` : 'no boards yet; pass --board <name>');
+}
+
+// The scene to open: a roster board, a session id, or (null) the busiest orchestrator.
+function pickScene(f) {
+  if (f.board != null && f.scene != null) throw new UsageError('pass --board or --scene, not both');
+  if (f.board != null) {
+    if (!nameOk(f.board)) throw new UsageError('board name may use letters, digits, . _ - only');
+    return `board:${f.board}`;
+  }
+  if (f.scene != null && !/^local_[\w-]+$/.test(f.scene)) throw new UsageError('--scene takes a session id like local_1a2b3c');
+  return f.scene ?? null;
+}
+
+const ago = (t) => {
+  const m = Math.round((Date.now() - t) / 60000);
+  return m < 1 ? 'now' : m < 60 ? `${m}m ago` : m < 2880 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
+};
+
+// Projects, their orchestrators and each family tree, in plain text.
+function list(config) {
+  if (!config.claudeDir) return console.log('reading the Claude app is turned off (claudeSessions: false)');
+  const index = indexSessions(readClaudeSessions(config.claudeDir));
+  if (!index.projects.length) return console.log('no orchestrators found');
+  const mark = (s) => (needsYou(s) ? '! ' : s.working ? '* ' : '  ');
+  const tree = (s, depth) => {
+    for (const c of index.childrenOf(s.id)) {
+      console.log(`  ${'  '.repeat(depth)}${mark(c)}${c.title}  (${c.id}, ${ago(c.lastActivityAt)})`);
+      tree(c, depth + 1);
+    }
+  };
+  for (const p of index.projects) {
+    console.log(`${p.name}  ${p.path}`);
+    for (const o of p.orchestrators) {
+      console.log(`  ${mark(o.session)}${o.session.title}  (${o.session.id}, ${ago(o.lastActivityAt)})`);
+      tree(o.session, 1);
+    }
+  }
+  console.log('\n! waiting for you   * working');
 }
 
 function rosterAdd(config, args) {
@@ -130,6 +171,12 @@ function phase(config, args) {
   const note = oneLine(rest.join(' '));
   const label = myLabel();
   const t = nowS();
+  // Always kept by label, so a board that finds sessions by itself can use it too.
+  if (nameOk(label)) {
+    const file = path.join(config.stateDir, 'phases', label);
+    const before = keyValues(readText(file));
+    put(file, { phase: p, since: before.phase === p && before.since ? before.since : t, beat: t, note });
+  }
   let hits = 0;
   for (const b of boards(config.stateDir)) {
     const dir = path.join(config.stateDir, 'boards', b);
@@ -144,8 +191,7 @@ function phase(config, args) {
       say(`${b}: ${r.title || sid} is ${p}${note ? ` (${note})` : ''}`);
     }
   }
-  // Not an error: a session no board lists keeps working; the parent may add it later.
-  if (!hits) say(`no board lists ${id || `label ${label}`}; nothing recorded`);
+  if (!hits) say(`${label} is ${p}${note ? ` (${note})` : ''}`);
 }
 
 export function main(argv = process.argv.slice(2)) {
@@ -154,14 +200,15 @@ export function main(argv = process.argv.slice(2)) {
     const config = loadConfig();
     if (cmd === 'roster') roster(config, args);
     else if (cmd === 'phase') phase(config, args);
+    else if (cmd === 'list') list(config);
     else if (cmd === 'serve') {
-      const f = flags(args, ['--board', '--port']);
+      const f = flags(args, ['--board', '--scene', '--port']);
       const port = f.port === undefined ? config.port : Number(f.port);
       if (!Number.isInteger(port) || port < 0 || port > 65535) throw new UsageError('bad port');
-      serve(config, pickBoard(config, f.board), port);
+      serve(config, port, { fallback: pickScene(f) });
     } else if (cmd === 'snapshot') {
-      const f = flags(args, ['--board']);
-      process.stdout.write(`${JSON.stringify(snapshot(config, pickBoard(config, f.board)), null, 2)}\n`);
+      const f = flags(args, ['--board', '--scene']);
+      process.stdout.write(`${JSON.stringify(snapshot(config, pickScene(f)), null, 2)}\n`);
     } else {
       process.stderr.write(`${USAGE}\n`);
       process.exitCode = 2;

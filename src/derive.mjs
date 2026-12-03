@@ -34,8 +34,9 @@ export function summarize(command) {
 const NO_SLOTS = { count: 0, holders: [], waiters: [] };
 const NO_LEASE = { holds: [], reset: null, lastReset: null };
 
-// queue and lease are null when that resource is not configured.
-export function derive({ board, roster, queue, lease, now = Date.now(), staleS = 600 }) {
+// queue and lease are null when that resource is not configured. `others` names
+// labels held by sessions elsewhere on the machine, so strangers get real titles.
+export function derive({ board, roster, queue, lease, now = Date.now(), staleS = 600, others = new Map() }) {
   const q = queue || NO_SLOTS;
   const l = lease || NO_LEASE;
   const leaseWord = (lease?.name || 'database').toLowerCase();
@@ -48,17 +49,23 @@ export function derive({ board, roster, queue, lease, now = Date.now(), staleS =
   ];
   for (const label of new Set(strangerLabels)) {
     if (known.has(label)) continue;
-    actors.push({ id: `label:${label}`, label, title: pretty(label), badge: '', added: null, phase: null, stranger: true });
+    actors.push({ id: `label:${label}`, label, title: others.get(label) || pretty(label), badge: '', added: null, phase: null, stranger: true });
   }
 
+  // Resources are recorded by checkout folder. When several sessions share one (the
+  // main checkout, say), what's held from it goes to the first of them: the
+  // orchestrator when it is among them, since it is listed first.
+  const owner = new Map();
+  for (const a of actors) if (!owner.has(a.label)) owner.set(a.label, a.id);
   const allBusy = !!queue && q.holders.length >= q.count;
   const out = [];
   const ghosts = [];
   for (const a of actors) {
-    const slots = q.holders.filter((h) => h.label === a.label);
-    const waiter = q.waiters.find((w) => w.label === a.label);
-    const hold = l.holds.find((h) => h.label === a.label);
-    const resetting = !!l.reset && l.reset.label === a.label;
+    const mine = owner.get(a.label) === a.id;
+    const slots = mine ? q.holders.filter((h) => h.label === a.label) : [];
+    const waiter = mine && q.waiters.find((w) => w.label === a.label);
+    const hold = mine && l.holds.find((h) => h.label === a.label);
+    const resetting = mine && !!l.reset && l.reset.label === a.label;
     let ph = a.phase;
     if (ph && a.added && ph.beat < a.added - 1000) ph = null; // left over from an earlier roster entry
     const heard = ph ? now - ph.beat : null;
@@ -67,7 +74,7 @@ export function derive({ board, roster, queue, lease, now = Date.now(), staleS =
 
     let place; let pose; let since; let state; let slot = null; let unconfirmed = false; let dozing = false;
     if (ph && ph.phase === 'waiting-for-user') {
-      place = 'door'; pose = 'wave'; since = ph.since; state = 'Waiting for you';
+      place = 'door'; pose = 'wave'; since = ph.since; state = ph.state || 'Waiting for you';
     } else if (slots.length) {
       const h = slots[0];
       slot = h.slot;
@@ -91,23 +98,26 @@ export function derive({ board, roster, queue, lease, now = Date.now(), staleS =
       else { pose = silent ? 'doze' : 'hold'; dozing = silent; state = `Holding the ${leaseWord}`; }
     } else if (silent) {
       place = 'nap'; pose = 'sleep'; since = ph ? ph.beat : a.added;
-      state = ph ? `Not heard from (last said ${ph.phase})` : 'Never reported';
+      state = a.source === 'app' ? 'Working, but nothing new lately'
+        : ph ? `Not heard from (last said ${ph.phase})` : 'Never reported';
     } else if (ph && ph.phase === 'done') {
-      place = 'garden'; pose = 'rest'; since = ph.since; state = 'Done';
+      place = 'garden'; pose = 'rest'; since = ph.since; state = ph.state || 'Done';
     } else {
       place = 'desk'; since = ph ? ph.since : a.added;
       const p = ph ? ph.phase : null;
       pose = p === 'reading' || !p ? 'read' : 'type';
       const word = p ? p[0].toUpperCase() + p.slice(1) : '';
       state = !p ? 'Not reported yet'
-        : !queue ? word
+        : ph.state ? ph.state
+          : !queue ? word
           : p === 'building' || p === 'simulator' ? `Says ${p}, holds no bench`
             : p === 'queued' ? 'Says queued, a bench is free'
               : word;
     }
 
     const home = ph && !queue && BENCH_PHASES.includes(ph.phase) ? 'desk' : ph && HOME_OF[ph.phase];
-    const says = ph && home !== place ? ph.phase : null;
+    // A phase the board made up from the app's record isn't something the session said.
+    const says = ph && !ph.state && home !== place ? ph.phase : null;
     const holds = [];
     for (const h of slots) holds.push({ kind: 'bench', slot: h.slot, since: h.since, detail: summarize(h.command) });
     if (hold) holds.push({ kind: 'lease', since: hold.since, detail: hold.reason });
@@ -116,6 +126,7 @@ export function derive({ board, roster, queue, lease, now = Date.now(), staleS =
 
     out.push({
       id: a.id, label: a.label, title: a.title, badge: a.badge, stranger: a.stranger,
+      source: a.source || 'roster', lead: !!a.lead, childCount: a.childCount || 0, branch: a.branch || '', prs: a.prs || [],
       place, pose, since, state, slot, unconfirmed, dozing, silent, says,
       phase: ph ? ph.phase : null, note: ph ? ph.note : '', heardAgo: heard, holds,
       waitingOn: resetting ? l.holds.filter((h) => h.label !== a.label).map((h) => h.label) : [],
@@ -135,7 +146,12 @@ export function derive({ board, roster, queue, lease, now = Date.now(), staleS =
   if (!roster.exists) warnings.push(`No roster for board "${board}" yet. Showing only who holds or waits for a shared resource.`);
   const labelCount = {};
   for (const s of roster.sessions) labelCount[s.label] = (labelCount[s.label] || 0) + 1;
-  for (const [label, n] of Object.entries(labelCount)) if (n > 1) warnings.push(`${n} sessions share the label ${label}; resources held under it show on the first.`);
+  const anyHeld = new Set([...q.holders, ...q.waiters, ...l.holds].map((x) => x.label).concat(l.reset ? [l.reset.label] : []));
+  for (const [label, n] of Object.entries(labelCount)) {
+    if (n < 2 || !anyHeld.has(label)) continue;
+    const first = roster.sessions.find((x) => x.label === label);
+    warnings.push(`${n} sessions work in the ${label} folder. What's held from it is shown on ${first.title}.`);
+  }
 
   return {
     board, now, staleAfterS: staleS,

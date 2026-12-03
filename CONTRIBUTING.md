@@ -21,11 +21,13 @@ There are no dependencies, so there's no `npm install` step.
 | `bin/session-board` | The command. It just calls `src/cli.mjs`. |
 | `src/cli.mjs` | `roster`, `phase`, `serve` and `snapshot`. |
 | `src/config.mjs` | The config file and environment overrides. |
+| `src/claude.mjs` | The only code that knows the Claude app's session record format. |
+| `src/scenes.mjs` | Family trees, projects, hats, and how the app's status becomes a phase. |
 | `src/sources.mjs` | Readers for rosters and phases, and for the slots and lease folders. |
 | `src/derive.mjs` | Where each session stands, and why. Most behaviour changes land here. |
 | `src/server.mjs` | The 127.0.0.1 server: the page and `/api/state`. |
 | `web/board.html` | The whole page, with its CSS, JavaScript and SVG characters inline. |
-| `demo/demo.sh` | The scripted pile-up, played in a temporary folder. |
+| `demo/demo.mjs` | A made-up night of sessions: fake app records, slots and a lease, in a temporary folder. |
 | `test/` | `node:test` suites. |
 
 ## Ground rules
@@ -34,8 +36,10 @@ These keep the board easy to trust and easy to run:
 
 - **No dependencies.** The board uses Node's standard library and nothing else.
   The page loads nothing from the network.
-- **Read-only.** The board never writes to the folders it watches. Its own
-  rosters and phases are the only files it writes.
+- **Read-only.** The board never writes to the folders it watches or to the
+  Claude app's records. Its own rosters and phases are the only files it writes.
+- **Least data.** `src/claude.mjs` copies out only the fields the board shows.
+  Add a field only when the page needs it.
 - **Local only.** The server binds to 127.0.0.1 and refuses requests addressed
   to any other host name.
 - **Original art.** Characters, props and places are drawn in this repo's own
@@ -45,8 +49,10 @@ These keep the board easy to trust and easy to run:
 
 ## Tests
 
-Add a test when you change a rule in `src/derive.mjs`, a reader in
-`src/sources.mjs`, or the command line. Look and feel is checked by eye with
+Add a test when you change a rule in `src/derive.mjs` or `src/scenes.mjs`, a
+reader in `src/claude.mjs` or `src/sources.mjs`, or the command line. Tests must
+never read the real Claude app folder. Point `SESSION_BOARD_CLAUDE_DIR` at a
+temporary one. Look and feel is checked by eye with
 `npm run demo`. Please try light and dark, and a narrow window (about 430px) as
 well as a wide one.
 

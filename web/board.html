@@ -69,6 +69,25 @@ body {
 .notice { background: var(--chip); border-left: 3px solid var(--muted); padding: 6px 10px; border-radius: 6px; font-size: 12.5px; margin: 0 0 10px; }
 .notice.down { border-left-color: var(--needs); }
 
+/* Projects, orchestrators and where you are */
+.nav { display: grid; gap: 6px; margin: 0 0 10px; }
+.pills { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 1px 1px 3px; }
+.pills:empty { display: none; }
+.pills::-webkit-scrollbar { display: none; }
+.pill { flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 300px; padding: 4px 11px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer; }
+.pill .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill[aria-current="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.pill:focus-visible { outline: 2px solid var(--needs); outline-offset: 1px; }
+.pill .n { background: var(--needs); color: #fff; border-radius: 999px; font-size: 11px; font-weight: 700; padding: 0 6px; line-height: 17px; }
+.pill .w { width: 7px; height: 7px; border-radius: 50%; background: #3f9b5d; flex: none; }
+.pill.old:not([aria-current="true"]) { opacity: .6; }
+.projects .pill { font-weight: 650; }
+.crumbs { list-style: none; display: flex; flex-wrap: wrap; gap: 2px; margin: 0; padding: 0; font-size: 12.5px; color: var(--muted); }
+.crumbs li + li::before { content: "›"; margin: 0 6px; }
+.crumbs a { color: inherit; }
+.crumbs li:last-child { color: var(--ink); font-weight: 650; }
+
 /* Scene */
 .world { display: grid; gap: 12px; grid-template-columns: 1fr; grid-auto-flow: row dense; }
 @media (min-width: 700px) {
@@ -152,6 +171,18 @@ body {
 /* Characters */
 .actor { width: 84px; display: flex; flex-direction: column; align-items: center; position: relative; outline: none; border-radius: 10px; will-change: transform; z-index: 1; }
 .actor:focus-visible { box-shadow: 0 0 0 2px var(--needs); }
+/* A session with sessions of its own: little followers behind it, and a click looks inside. */
+.actor.has-kids { cursor: zoom-in; }
+.followers { position: absolute; left: 0; top: 50px; display: flex; align-items: flex-end; gap: 1px; pointer-events: none; }
+.followers .mini { width: 12px; height: 11px; border-radius: 6px 6px 4px 4px;
+  background: radial-gradient(circle at 35% 45%, var(--eye) 0 .9px, transparent 1.4px), radial-gradient(circle at 65% 45%, var(--eye) 0 .9px, transparent 1.4px), var(--clay);
+  box-shadow: inset 0 -2px 0 var(--clay-dk); animation: bob 2.2s ease-in-out infinite; }
+.followers .mini:nth-child(2) { height: 10px; animation-delay: -.7s; }
+.followers .mini:nth-child(3) { height: 9px; animation-delay: -1.4s; }
+.followers .more { font-size: 10px; font-weight: 750; color: var(--muted); margin-left: 2px; }
+.world.zoom-out { transition: transform .32s ease-in, opacity .32s ease-in; transform: scale(2.2); opacity: 0; pointer-events: none; }
+.world.zoom-in { animation: zoomin .45s ease-out; }
+@keyframes zoomin { from { transform: scale(.6); opacity: 0; } }
 .actor .fig { width: 60px; height: 70px; overflow: visible; display: block; }
 .actor .tag { width: 100%; text-align: center; font-size: 11px; line-height: 1.25; margin-top: -2px; }
 .actor .tag .name { display: block; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; }
@@ -328,6 +359,11 @@ body {
   <h1>Session board <span class="board" id="boardName"></span></h1>
   <div class="conn" id="conn"><span class="dot"></span><span id="connText">connecting…</span></div>
 </header>
+<nav class="nav" id="nav" aria-label="Orchestrators">
+  <div class="pills projects" id="projects"></div>
+  <div class="pills orchs" id="orchs"></div>
+  <ol class="crumbs" id="crumbs" hidden></ol>
+</nav>
 <ul class="chips" id="chips" aria-label="Summary"></ul>
 <p class="notice down" id="offline" role="status" hidden></p>
 <div id="notices"></div>
@@ -540,8 +576,10 @@ const SHORT = {
   door: () => 'waiting', bench: (a) => (a.pose === 'sim' ? 'sim' : 'build'),
   line: (a) => `${a.position}${['th', 'st', 'nd', 'rd'][a.position] || 'th'}`,
   well: (a) => (a.pose === 'bucket' ? 'reset?' : a.pose === 'rest' ? 'done' : 'holding'),
-  nap: (a) => (a.phase ? 'quiet' : 'no word'), garden: () => 'done',
-  desk: (a) => ({ implementing: 'coding', building: 'build?', simulator: 'sim?' }[a.phase] || a.phase || 'no word'),
+  nap: (a) => (a.phase ? 'quiet' : 'no word'),
+  garden: (a) => ({ 'Ready for review': 'review', Idle: 'idle' }[a.state] || 'done'),
+  desk: (a) => (a.state === 'Working' ? 'working'
+    : { implementing: 'coding', building: 'build?', simulator: 'sim?' }[a.phase] || a.phase || 'no word'),
 };
 
 function laneFor(item) {
@@ -586,15 +624,24 @@ function makeActor(key, actor, ghost) {
   el.tabIndex = 0;
   el.dataset.key = key;
   el.style.setProperty('--d', `${-(hash(key) % 3000) / 1000}s`);
-  el.innerHTML = `<div class="bubble" aria-hidden="true">!</div>${figure(actor)}<div class="tag"><span class="name"></span><span class="meta"></span></div>`;
+  el.innerHTML = `<div class="bubble" aria-hidden="true">!</div><div class="followers" aria-hidden="true"></div>${figure(actor)}<div class="tag"><span class="name"></span><span class="meta"></span></div>`;
   if (ghost) el.classList.add('ghost');
   if (actor.stranger) el.classList.add('stranger');
   el.addEventListener('mouseenter', () => { if (!pinned) showTip(el); });
   el.addEventListener('focus', () => { if (!pinned) showTip(el); });
   el.addEventListener('mouseleave', () => { if (!pinned) hideTip(); });
   el.addEventListener('blur', () => { if (!pinned) hideTip(); });
-  // A click or tap keeps the card open until a click elsewhere or Escape.
-  el.addEventListener('click', (e) => { e.stopPropagation(); pinned = pinned === key ? null : key; if (pinned) showTip(el); else hideTip(); });
+  // A session with sessions of its own opens them; anyone else keeps the card open
+  // until a click elsewhere or Escape.
+  el.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (el.classList.contains('has-kids')) { zoomInto(el, el._item.actor.id); return; }
+    pinned = pinned === key ? null : key;
+    if (pinned) showTip(el); else hideTip();
+  });
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && el.classList.contains('has-kids')) zoomInto(el, el._item.actor.id);
+  });
   return el;
 }
 
@@ -609,8 +656,24 @@ function setPose(el, pose) {
 const PLACE_WORD = { door: 'at the door', bench: 'at a bench', line: 'in line', well: 'at the well', nap: 'napping', garden: 'done', desk: 'at the desk' };
 const PLACE_SHORT = { door: 'door', bench: 'bench', line: 'in line', well: 'well', nap: 'napping', garden: 'done', desk: 'desk' };
 
+let shownScene;
 function render(s) {
-  $('boardName').textContent = `· ${s.board}`;
+  const sceneId = s.scene ? s.scene.id : null;
+  if (sceneId !== shownScene) {
+    // Another scene: nobody walks across from the last one.
+    for (const el of els.values()) el.remove();
+    els.clear();
+    unpin();
+    const world = $('world');
+    world.classList.remove('zoom-out');
+    if (shownScene !== undefined && !reducedMotion.matches) {
+      world.classList.add('zoom-in');
+      setTimeout(() => world.classList.remove('zoom-in'), 500);
+    }
+    shownScene = sceneId;
+  }
+  $('boardName').textContent = s.scene && s.scene.project ? `· ${s.scene.project.name}` : s.scene && s.scene.kind === 'roster' ? '· rosters' : '';
+  renderNav(s);
   const byId = new Map(s.actors.map((a) => [a.id, a]));
   if (s.benches) ensureBenches(s.benches.count, new Set(s.actors.filter((a) => a.place === 'bench').map((a) => a.slot).concat(s.ghosts.filter((g) => g.place === 'bench').map((g) => g.slot))));
 
@@ -653,11 +716,18 @@ function render(s) {
       setPose(el, it.ghost ? 'ghost' : a.pose);
       el.classList.toggle('stranger', a.stranger);
       el.classList.toggle('long', !it.ghost && !!a.waitedLong);
+      // The lead's own children are the scene itself, so only others get followers.
+      const kids = it.ghost || a.lead ? 0 : a.childCount || 0;
+      el.classList.toggle('has-kids', kids > 0);
+      const followers = el.querySelector('.followers');
+      const crowd = kids ? `${'<span class="mini"></span>'.repeat(Math.min(kids, 3))}${kids > 3 ? `<span class="more">+${kids - 3}</span>` : ''}` : '';
+      if (followers.dataset.n !== String(kids)) { followers.innerHTML = crowd; followers.dataset.n = String(kids); }
       el.querySelector('.name').textContent = a.title;
       const since = it.ghost ? null : now() - a.since;
       el.querySelector('.meta').textContent = it.ghost ? `away · ${PLACE_SHORT[it.away] || it.away}`
         : `${SHORT[a.place] ? SHORT[a.place](a) : a.place}${since != null ? ` · ${dur(since)}` : ''}`;
-      el.setAttribute('aria-label', it.ghost ? `${a.title}: holds this but is ${PLACE_WORD[it.away] || it.away}` : `${a.title}: ${a.state}, ${dur(since)}`);
+      el.setAttribute('aria-label', it.ghost ? `${a.title}: holds this but is ${PLACE_WORD[it.away] || it.away}`
+        : `${a.title}: ${a.state}, ${dur(since)}${kids ? `. Has ${kids} session${kids === 1 ? '' : 's'} of its own; press Enter to look inside` : ''}`);
       if (laneEl.children[idx] !== el) laneEl.insertBefore(el, laneEl.children[idx] || null);
     });
   }
@@ -722,9 +792,13 @@ function renderChrome(s) {
   const done = s.actors.filter((a) => a.place === 'garden').length;
   if (done) chips.push(`<li class="chip">${done} done</li>`);
   $('chips').innerHTML = chips.join('');
-  $('notices').innerHTML = s.warnings.map((w) => `<p class="notice">${esc(w)}</p>`).join('');
+  const notes = [...s.warnings];
+  if (s.scene && s.scene.kind === 'empty') notes.push('No orchestrators yet. When a Claude Code session starts other sessions, they show up here on their own. You can also add a roster with session-board roster add.');
+  $('notices').innerHTML = notes.map((w) => `<p class="notice">${esc(w)}</p>`).join('');
 
-  document.title = door.length ? `(${door.length}) Session board · ${s.board}` : `Session board · ${s.board}`;
+  const waiting = s.scene && s.scene.kind === 'app'
+    ? s.nav.projects.reduce((n, p) => n + p.needsYou, 0) : door.length;
+  document.title = `${waiting ? `(${waiting}) ` : ''}Session board · ${s.board}`;
   const fill = door.length ? '%23d9480f' : '%23d9775a';
   $('favicon').href = `data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="5" fill="${fill}"/><circle cx="6" cy="8" r="1.2" fill="%232a2521"/><circle cx="10" cy="8" r="1.2" fill="%232a2521"/></svg>`;
 
@@ -750,12 +824,17 @@ function renderRoll(s) {
     const held = a.holds.filter((h) => h.kind === 'lease' && a.place !== 'well').length ? ` · also holds the ${s.database.name.toLowerCase()}` : '';
     const bench = a.holds.find((h) => h.kind === 'bench' && a.place !== 'bench');
     const note = a.note ? `“${a.note}”` : a.holds.find((h) => h.kind === 'lease')?.detail || '';
+    const extra = [
+      a.lead ? 'started the sessions here' : '',
+      ...a.prs.map((p) => (p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">PR #${p.number}</a> ${esc(p.state.toLowerCase())}` : `PR #${p.number}`)),
+      a.childCount ? `<a href="#${esc(a.id)}">${a.childCount} session${a.childCount === 1 ? '' : 's'} inside ›</a>` : '',
+    ].filter(Boolean).join(' · ');
     return `<li class="${a.place === 'door' ? 'needs' : ''}" data-key="${esc(a.id)}">
       ${figure(a).replace('class="fig"', `class="fig${a.stranger ? ' stranger' : ''}"`)}
-      <div class="what"><b>${esc(a.title)}</b><span class="lbl">${esc(a.stranger ? `${a.label} · not on this board` : a.label)}</span>
+      <div class="what"><b>${esc(a.title)}</b><span class="lbl">${esc(a.stranger ? `${a.label} · not in this scene` : a.label)}</span>
         <span class="st">${esc(a.state)}${held}${bench ? ` · also holds bench ${bench.slot}` : ''}${a.says ? ` · says ${esc(a.says)}` : ''}</span>
-        ${note ? `<span class="nt">${esc(note)}</span>` : ''}</div>
-      <div class="when"><b>${dur(now() - a.since)}</b>${a.heardAgo != null ? `<br>heard ${dur(a.heardAgo)}${a.heardAgo >= 60000 ? ' ago' : ''}` : ''}</div>
+        ${note ? `<span class="nt">${esc(note)}</span>` : ''}${extra ? `<span class="nt">${extra}</span>` : ''}</div>
+      <div class="when"><b>${dur(now() - a.since)}</b>${a.heardAgo != null ? `<br>${a.source === 'app' ? 'active' : 'heard'} ${dur(a.heardAgo)}${a.heardAgo >= 60000 ? ' ago' : ''}` : ''}</div>
     </li>`;
   }).join('');
 }
@@ -771,14 +850,21 @@ function showTip(el) {
   rows.push(`<b>${esc(a.title)}</b> <span class="k">${esc(a.label)}</span>`);
   if (it.ghost) rows.push(`<div class="row">Holds this ${it.place === 'bench' ? `bench (${it.slot})` : `${snap.database.name.toLowerCase()} hold`} but is ${esc(PLACE_WORD[it.away] || it.away)}.</div>`);
   rows.push(`<div class="row">${esc(a.state)} · ${dur(now() - a.since)}${a.since ? ` (since ${clock(a.since)})` : ''}</div>`);
-  if (a.phase) rows.push(`<div class="row"><span class="k">Says</span> ${esc(a.phase)}${a.note ? ` — “${esc(a.note)}”` : ''} · heard ${dur(a.heardAgo)}${a.heardAgo >= 60000 ? ' ago' : ''}${a.silent ? ' (quiet)' : ''}</div>`);
+  if (a.source === 'app') {
+    if (a.note) rows.push(`<div class="row">“${esc(a.note)}”</div>`);
+    if (a.says) rows.push(`<div class="row"><span class="k">Says</span> ${esc(a.says)}</div>`);
+    rows.push(`<div class="row"><span class="k">Last active</span> ${dur(a.heardAgo)}${a.heardAgo >= 60000 ? ' ago' : ''}${a.branch ? ` · ${esc(a.branch)}` : ''}</div>`);
+    for (const p of a.prs) rows.push(`<div class="row"><span class="k">PR #${p.number}</span> ${esc(p.state.toLowerCase())}</div>`);
+    if (a.lead) rows.push('<div class="row k">Started the sessions in this scene.</div>');
+    if (a.childCount) rows.push(`<div class="row"><b>${a.childCount} session${a.childCount === 1 ? '' : 's'} of its own.</b> Click to look inside.</div>`);
+  } else if (a.phase) rows.push(`<div class="row"><span class="k">Says</span> ${esc(a.phase)}${a.note ? ` — “${esc(a.note)}”` : ''} · heard ${dur(a.heardAgo)}${a.heardAgo >= 60000 ? ' ago' : ''}${a.silent ? ' (quiet)' : ''}</div>`);
   else if (!a.stranger) rows.push('<div class="row"><span class="k">Says</span> nothing yet</div>');
   for (const h of a.holds) {
     const what = h.kind === 'bench' ? `Bench ${h.slot}` : h.kind === 'lease' ? `${snap.database.name} hold` : h.kind === 'reset' ? 'Reset request' : 'Waiting for a bench';
     rows.push(`<div class="row"><span class="k">${what}</span> since ${clock(h.since)}${h.detail ? ` — ${esc(h.detail)}` : ''}</div>`);
   }
   if (a.waitingOn.length) rows.push(`<div class="row"><span class="k">Waiting on</span> ${esc(a.waitingOn.map((l) => (snap.actors.find((x) => x.label === l) || { title: l }).title).join(', '))}</div>`);
-  if (a.stranger) rows.push('<div class="row k">Not on this board’s roster.</div>');
+  if (a.stranger) rows.push('<div class="row k">Not part of this scene.</div>');
   const tip = $('tip');
   tip.innerHTML = rows.join('');
   tip.hidden = false;
@@ -798,12 +884,15 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') unpin(); }
 async function tick() {
   try {
     const ctl = new AbortController();
-    const abort = setTimeout(() => ctl.abort(), 2500);
-    const res = await fetch('/api/state', { cache: 'no-store', signal: ctl.signal });
+    const abort = setTimeout(() => ctl.abort(), 6000);
+    const want = wantedScene();
+    const res = await fetch(`/api/state${want ? `?scene=${encodeURIComponent(want)}` : ''}`, { cache: 'no-store', signal: ctl.signal });
     clearTimeout(abort);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const s = await res.json();
+    if (want !== wantedScene()) return; // you moved on while this was loading
     skew = s.now - Date.now();
+    if (s.scene && s.scene.id && s.scene.id !== want) history.replaceState(null, '', `#${encodeURIComponent(s.scene.id)}`);
     render(s);
     snap = s; lastOk = Date.now();
     $('conn').classList.remove('down');
@@ -812,19 +901,59 @@ async function tick() {
     $('conn').classList.add('down');
   }
   updateConn();
-  // A hidden tab checks in less often; showing it again fetches at once.
+  schedule();
+}
+// A hidden tab checks in less often; showing it again fetches at once.
+function schedule() {
   clearTimeout(timer);
   timer = setTimeout(tick, document.hidden ? POLL_MS * 5 : POLL_MS);
 }
 let timer = null;
+function wantedScene() { return decodeURIComponent(location.hash.slice(1)) || null; }
+addEventListener('hashchange', () => { clearTimeout(timer); tick(); });
+
+// ---- projects, orchestrators and zooming -------------------------------------
+function renderNav(s) {
+  const groups = s.nav.projects.map((p) => ({
+    name: p.name, title: p.path, needs: p.needsYou,
+    items: p.orchestrators.map((o) => ({
+      id: o.id, title: o.title, needs: o.needsYou, working: o.working, old: now() - o.lastActivityAt > 86400000,
+    })),
+  }));
+  if (s.nav.boards.length) groups.push({ name: 'Rosters', title: 'Boards set up with session-board roster', needs: 0, items: s.nav.boards });
+  const root = s.scene.crumbs.length ? s.scene.crumbs[0].id : null;
+  const current = groups.find((g) => g.items.some((i) => i.id === root)) || groups[0];
+  const pill = (id, label, opts = {}) => `<button type="button" class="pill${opts.old ? ' old' : ''}" data-scene="${esc(id)}"
+    aria-current="${!!opts.current}" title="${esc(opts.title || label)}">${opts.working ? '<i class="w" aria-label="working"></i>' : ''}<span class="t">${esc(label)}</span>${opts.needs ? `<span class="n" aria-label="${opts.needs} waiting for you">${opts.needs}</span>` : ''}</button>`;
+  $('projects').innerHTML = groups.length > 1 || (current && current.name === 'Rosters')
+    ? groups.map((g) => pill(g.items[0].id, g.name, { current: g === current, needs: g.needs, title: g.title })).join('') : '';
+  $('orchs').innerHTML = current
+    ? current.items.map((i) => pill(i.id, i.title, { current: i.id === root, needs: i.needs, working: i.working, old: i.old })).join('') : '';
+  const trail = s.scene.crumbs;
+  $('crumbs').hidden = trail.length < 2;
+  $('crumbs').innerHTML = trail.map((c, i) => `<li>${i < trail.length - 1 ? `<a href="#${esc(c.id)}">${esc(c.title)}</a>` : esc(c.title)}</li>`).join('');
+}
+$('nav').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-scene]');
+  if (b) location.hash = encodeURIComponent(b.dataset.scene);
+});
+
+function zoomInto(el, id) {
+  if (reducedMotion.matches) { location.hash = encodeURIComponent(id); return; }
+  const world = $('world');
+  const w = world.getBoundingClientRect(); const r = el.getBoundingClientRect();
+  world.style.transformOrigin = `${r.left + r.width / 2 - w.left}px ${r.top + r.height / 2 - w.top}px`;
+  world.classList.add('zoom-out');
+  setTimeout(() => { location.hash = encodeURIComponent(id); }, 300);
+  setTimeout(() => world.classList.remove('zoom-out'), 2500); // in case the scene never arrives
+}
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { clearTimeout(timer); tick(); } });
 function updateConn() {
   const ago = lastOk ? Math.round((Date.now() - lastOk) / 1000) : null;
   const down = $('conn').classList.contains('down');
   $('connText').textContent = down ? (lastOk ? `server not answering · last update ${clock(lastOk)}` : 'server not answering') : `live · updated ${ago}s ago`;
-  const board = snap ? snap.board : '<name>';
   $('offline').hidden = !down;
-  $('offline').textContent = `The board server isn't answering, so this scene may be out of date${lastOk ? ` (last update ${clock(lastOk)})` : ''}. Start it again with: scripts/session-board/board.sh serve --board ${board}`;
+  $('offline').textContent = `The board server isn't answering, so this scene may be out of date${lastOk ? ` (last update ${clock(lastOk)})` : ''}. Start it again with: session-board serve`;
 }
 setInterval(updateConn, 1000);
 tick();
