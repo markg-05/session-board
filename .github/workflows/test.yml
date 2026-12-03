@@ -23,5 +23,9 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
-      - name: Shell scripts parse
-        run: bash -n demo/demo.sh
+      - name: Demo sets up and tears down
+        run: |
+          dir=$(mktemp -d)
+          node demo/demo.mjs setup "$dir" > /dev/null
+          for n in 1 2 3; do node demo/demo.mjs step "$dir" "$n"; done
+          node demo/demo.mjs teardown "$dir"

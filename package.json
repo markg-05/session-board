@@ -1,6 +1,6 @@
 {
   "name": "session-board",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "A tiny animated village that shows what your Claude Code sessions are doing, and which shared resources they are waiting on.",
   "keywords": [
@@ -33,7 +33,7 @@
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "demo": "demo/demo.sh"
+    "demo": "node demo/demo.mjs"
   },
   "engines": {
     "node": ">=20"

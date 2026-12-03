@@ -99,6 +99,16 @@ export function readLease(dir) {
   return { holds, reset, lastReset };
 }
 
+// ---- phases reported with `session-board phase`, by checkout label -------------
+//   phases/<label>    phase, since, beat, note
+
+export function readReportedPhase(stateDir, label) {
+  if (!label || !/^[A-Za-z0-9._-]+$/.test(label)) return null;
+  const p = keyValues(readText(path.join(stateDir, 'phases', label)));
+  if (!p.phase) return null;
+  return { phase: p.phase, since: Number(p.since) * 1000, beat: Number(p.beat) * 1000, note: p.note || '' };
+}
+
 // ---- the board's own rosters and phases ----------------------------------------
 //   boards/<board>/roster/<session id>   id, label, title, badge, added
 //   boards/<board>/phase/<session id>    phase, since, beat, note
