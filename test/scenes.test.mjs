@@ -81,6 +81,13 @@ test("the app's status picks the place", () => {
   assert.deepEqual(place(session('local_x', { working: true, lastActivityAt: min(1), turnEdgeAt: min(3) }), stale), ['desk', 'Working']);
 });
 
+test('a loop in the parent links does not hang', () => {
+  const index = indexSessions([session('local_a', { parentId: 'local_b' }), session('local_b', { parentId: 'local_a' })]);
+  const scene = sceneSessions(index, 'local_a', { now: NOW });
+  assert.equal(scene.sessions[0].id, 'local_a');
+  assert.equal(crumbs(index, 'local_a').length <= 21, true);
+});
+
 test('a record with no start time still gets its place', () => {
   const index = indexSessions([session('local_x', { createdAt: null, status: { category: 'blocked', detail: '', needsAction: 'Pick one' } })]);
   const { sessions } = sceneSessions(index, 'local_x', { now: NOW });

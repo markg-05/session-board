@@ -102,6 +102,7 @@ export function hatOf(index, id, memo = new Map()) {
   if (memo.has(id)) return memo.get(id);
   const s = index.byId.get(id);
   let hat = 'crown';
+  memo.set(id, hat); // a loop in the parent links ends here instead of recursing forever
   if (s && s.parentId && index.byId.has(s.parentId)) {
     hat = assignHats(index.childrenOf(s.parentId), [hatOf(index, s.parentId, memo)]).get(id) || hat;
   }
