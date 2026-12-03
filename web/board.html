@@ -1,0 +1,833 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session board</title>
+<link id="favicon" rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f3eee6; --panel: #fbf8f3; --ink: #2a2521; --muted: #6c635a; --line: #e2d8ca;
+  --sky-top: #d9e9f2; --sky-bot: #eef3ea; --ground: #d3e2bb; --ground-2: #c2d6a2;
+  --wall: #f1e7d8; --floor: #dcc6a4; --floor-2: #cdb38c;
+  --wood: #a8754b; --wood-dk: #7b5232; --stone: #c4bdb2; --stone-dk: #948c80; --water: #5d9fd3;
+  --roof: #b5523b; --house: #f6ecdc; --door: #3f7a62; --lamp: #ffd36b; --screen-off: #3b4148; --screen-on: #8fd3ff;
+  --clay: #d9775a; --clay-dk: #b25a40; --cheek: #f3a68e; --eye: #2a2521; --stalk: #4d4640;
+  --stranger: #a39d95; --stranger-dk: #827c74; --ghost: #8b8278;
+  --needs: #d9480f; --needs-soft: #ffe3cc; --needs-ink: #7a2800;
+  --chip: #efe7da; --tip-bg: #2a2521; --tip-ink: #fbf8f3; --rug: #c9a3c9; --rug-2: #b78bb8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #15161b; --panel: #1f2027; --ink: #ece7df; --muted: #a59d93; --line: #34343e;
+    --sky-top: #11172a; --sky-bot: #212a42; --ground: #26331f; --ground-2: #1e2919;
+    --wall: #2a2732; --floor: #3b3129; --floor-2: #31281f;
+    --wood: #8c6240; --wood-dk: #5e3f26; --stone: #77716a; --stone-dk: #57524c; --water: #3d78a8;
+    --roof: #8d3f2e; --house: #3a3540; --door: #4f9a7c; --lamp: #ffcf5a; --screen-off: #2a2e33; --screen-on: #5fb8ef;
+    --clay: #e08566; --clay-dk: #b8654a; --cheek: #f19c80; --eye: #1a1715; --stalk: #cfc6bb;
+    --stranger: #8a857e; --stranger-dk: #6d6862; --ghost: #9a938a;
+    --needs: #ff7a2f; --needs-soft: #4a2814; --needs-ink: #ffd6bb;
+    --chip: #2a2b33; --tip-bg: #ece7df; --tip-ink: #1f2027; --rug: #6d4d70; --rug-2: #5a3d5d;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #15161b; --panel: #1f2027; --ink: #ece7df; --muted: #a59d93; --line: #34343e;
+  --sky-top: #11172a; --sky-bot: #212a42; --ground: #26331f; --ground-2: #1e2919;
+  --wall: #2a2732; --floor: #3b3129; --floor-2: #31281f;
+  --wood: #8c6240; --wood-dk: #5e3f26; --stone: #77716a; --stone-dk: #57524c; --water: #3d78a8;
+  --roof: #8d3f2e; --house: #3a3540; --door: #4f9a7c; --lamp: #ffcf5a; --screen-off: #2a2e33; --screen-on: #5fb8ef;
+  --clay: #e08566; --clay-dk: #b8654a; --cheek: #f19c80; --eye: #1a1715; --stalk: #cfc6bb;
+  --stranger: #8a857e; --stranger-dk: #6d6862; --ghost: #9a938a;
+  --needs: #ff7a2f; --needs-soft: #4a2814; --needs-ink: #ffd6bb;
+  --chip: #2a2b33; --tip-bg: #ece7df; --tip-ink: #1f2027; --rug: #6d4d70; --rug-2: #5a3d5d;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 14px/1.4 ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  padding: 16px; max-width: 1280px; margin: 0 auto;
+}
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Header */
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+.top h1 { font-size: 18px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+.top h1 .board { color: var(--muted); font-weight: 600; }
+.conn { margin-left: auto; color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 6px; }
+.conn .dot { width: 8px; height: 8px; border-radius: 50%; background: #3f9b5d; }
+.conn.down .dot { background: var(--needs); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.chip { background: var(--chip); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; }
+.chip b { font-weight: 700; }
+.chip.needs { background: var(--needs); color: #fff; font-weight: 600; }
+.notice { background: var(--chip); border-left: 3px solid var(--muted); padding: 6px 10px; border-radius: 6px; font-size: 12.5px; margin: 0 0 10px; }
+.notice.down { border-left-color: var(--needs); }
+
+/* Scene */
+.world { display: grid; gap: 12px; grid-template-columns: 1fr; grid-auto-flow: row dense; }
+@media (min-width: 700px) {
+  .world { grid-template-columns: 1fr 1fr; }
+  .place.shop { grid-column: 1 / -1; }
+}
+@media (min-width: 1040px) {
+  .world { grid-template-columns: 1fr 1fr 1fr; }
+  .place.door { grid-column: 1; grid-row: 1; }
+  .place.shop { grid-column: 2 / 4; grid-row: 1; }
+}
+.place {
+  position: relative; border-radius: 16px; padding: 10px 12px 8px;
+  border: 1px solid var(--line); min-height: 150px; display: flex; flex-direction: column;
+}
+.place.outdoor { background: linear-gradient(to bottom, var(--sky-top), var(--sky-bot) 58%, var(--ground) 58.5%, var(--ground-2)); }
+.place.indoor { background: linear-gradient(to bottom, var(--wall) 0 62%, var(--floor) 62.5%, var(--floor-2)); }
+.place h2 { margin: 0; font-size: 13px; font-weight: 700; display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; position: relative; z-index: 2; }
+.place h2 .sub { font-weight: 500; color: var(--muted); font-size: 12px; }
+.place .stage { flex: 1; display: flex; align-items: flex-end; flex-wrap: wrap; gap: 6px 10px; position: relative; }
+.art { flex: none; display: block; }
+.night { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .night { display: block; } }
+:root[data-theme="dark"] .night { display: block; }
+.stars { position: absolute; inset: 0 0 45% 0; pointer-events: none; z-index: 0; border-radius: 16px 16px 0 0;
+  background-image: radial-gradient(1.2px 1.2px at 12% 22%, #fff9 50%, transparent 51%), radial-gradient(1px 1px at 37% 12%, #fff8 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 63% 28%, #fffa 50%, transparent 51%), radial-gradient(1px 1px at 82% 15%, #fff7 50%, transparent 51%),
+    radial-gradient(1px 1px at 91% 38%, #fff6 50%, transparent 51%), radial-gradient(1.2px 1.2px at 24% 40%, #fff6 50%, transparent 51%); }
+
+.lane { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 0; min-height: 112px; min-width: 84px; flex: 1; position: relative; }
+.lane:empty { min-height: 48px; }
+.lane:empty::before { content: attr(data-empty); color: var(--muted); font-size: 12px; align-self: center; padding: 0 6px; font-style: italic; }
+
+/* Doorstep */
+.place.door .stage { flex-wrap: nowrap; }
+.place.door .lane { padding-bottom: 2px; }
+.place.door.calling { border: 2px solid var(--needs); box-shadow: 0 0 0 4px color-mix(in srgb, var(--needs) 22%, transparent); animation: calling 1.6s ease-in-out infinite; }
+.place.door.calling h2 { color: var(--needs); }
+@keyframes calling { 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--needs) 8%, transparent); } }
+.house .glass { fill: #9fb6c2; }
+.place.door.calling .house .glass { fill: var(--lamp); }
+.house .glow { opacity: 0; fill: var(--lamp); }
+.place.door.calling .house .glow { opacity: .5; animation: lamp 1.2s ease-in-out infinite alternate; }
+@keyframes lamp { to { opacity: .15; } }
+
+/* Workshop */
+.place.shop .stage { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 2px; }
+.bench-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 18px; }
+.bench-item { display: flex; align-items: flex-end; }
+.bench-item .lane { flex: none; min-width: 84px; }
+.bench-item figure { margin: 0; text-align: center; font-size: 11.5px; color: var(--muted); }
+.bench-item figure b { color: var(--ink); }
+.bench-art .screen { fill: var(--screen-off); }
+.bench-item.busy .bench-art .screen { fill: var(--screen-on); animation: flicker 2.4s steps(1) infinite; }
+.bench-art .glyph { opacity: 0; }
+.bench-item.busy .bench-art .glyph { opacity: 1; }
+@keyframes flicker { 50% { opacity: .72; } }
+.line-row { display: flex; align-items: flex-end; gap: 6px; border-top: 2px dashed color-mix(in srgb, var(--wood-dk) 35%, transparent); padding-top: 4px; }
+.line-row .lane { flex-direction: row-reverse; justify-content: flex-start; }
+.line-row .lane:empty::before { margin-left: auto; }
+.line-row .sign { font-size: 11.5px; color: var(--muted); writing-mode: vertical-rl; transform: rotate(180deg); align-self: center; white-space: nowrap; }
+
+/* Well */
+.place.well .stage { gap: 4px; }
+.place.well .lane.reset { flex: none; min-width: 0; }
+.place.well .lane.reset:empty { display: none; }
+.place.well .lane.holders { flex: 1 1 150px; }
+.well-art .reset-sign { display: none; }
+.place.well.reset-wanted .well-art .reset-sign { display: inline; }
+.foot { font-size: 11.5px; color: var(--muted); margin-top: 4px; position: relative; z-index: 2; }
+
+/* Study, nap corner, garden */
+.place.desk .shelf { position: absolute; right: 12px; top: 26px; z-index: 0; }
+.place.garden .stage { flex-wrap: wrap; align-items: stretch; }
+.zone { flex: 1 1 140px; display: flex; flex-direction: column; min-width: 0; position: relative; }
+.zone h3 { margin: 0 0 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.zone.nap .lane { background: radial-gradient(ellipse 48% 16px at 50% calc(100% - 22px), var(--rug) 0 98%, transparent 100%); }
+.zone.done .lane { background: radial-gradient(ellipse 50% 12px at 50% calc(100% - 22px), var(--ground-2) 0 98%, transparent 100%); }
+.zone .deco { position: absolute; right: 0; top: 0; z-index: 0; }
+
+/* Characters */
+.actor { width: 84px; display: flex; flex-direction: column; align-items: center; position: relative; outline: none; border-radius: 10px; will-change: transform; z-index: 1; }
+.actor:focus-visible { box-shadow: 0 0 0 2px var(--needs); }
+.actor .fig { width: 60px; height: 70px; overflow: visible; display: block; }
+.actor .tag { width: 100%; text-align: center; font-size: 11px; line-height: 1.25; margin-top: -2px; }
+.actor .tag .name { display: block; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; }
+.actor .tag .meta { display: block; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.actor.pose-wave .tag .meta { color: var(--needs); font-weight: 650; }
+.actor .bubble { display: none; position: absolute; top: -18px; left: 56px; background: var(--needs); color: #fff; font-weight: 800; font-size: 14px;
+  min-width: 24px; height: 24px; border-radius: 12px; text-align: center; line-height: 24px; padding: 0 6px; z-index: 3; }
+.actor .bubble::after { content: ""; position: absolute; left: 4px; bottom: -5px; border: 5px solid transparent; border-top-color: var(--needs); border-bottom: 0; }
+.actor.pose-wave .bubble { display: block; animation: bubble 1.1s ease-in-out infinite; }
+@keyframes bubble { 50% { transform: translateY(-4px) scale(1.08); } }
+.actor.arrive { animation: arrive .6s ease-out; }
+@keyframes arrive { from { opacity: 0; transform: translateY(-10px); } }
+
+.fig .body { fill: var(--clay); }
+.fig .limb { fill: var(--clay-dk); }
+.fig .eye { fill: var(--eye); transform-box: fill-box; transform-origin: center; }
+.fig .cheek { fill: var(--cheek); opacity: .8; }
+.fig .mouth { fill: none; stroke: var(--eye); stroke-width: 1.4; stroke-linecap: round; }
+.fig .shadow { fill: #0002; }
+.fig .ring { fill: none; stroke: var(--needs); stroke-width: 2.5; opacity: 0; }
+.fig .stalk { stroke: var(--stalk); stroke-width: 1.8; stroke-linecap: round; }
+.actor.stranger .fig .body { fill: var(--stranger); }
+.actor.stranger .fig .limb { fill: var(--stranger-dk); }
+.actor.stranger .fig .cheek { opacity: 0; }
+
+.fig .whole, .fig .arm, .fig .leg, .fig .face, .fig .prop, .fig .hat { transform-box: view-box; }
+.fig .whole { transform-origin: 32px 74px; animation: bob 3s ease-in-out infinite; animation-delay: var(--d, 0s); }
+@keyframes bob { 50% { transform: translateY(-1.6px); } }
+.fig .eye { animation: blink 5.5s infinite; animation-delay: var(--d, 0s); }
+@keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+.fig .arm-l { transform-origin: 16px 45px; transform: rotate(-70deg); }
+.fig .arm-r { transform-origin: 48px 45px; transform: rotate(70deg); }
+.fig .leg-l { transform-origin: 25px 58px; }
+.fig .leg-r { transform-origin: 39px 58px; }
+.fig .prop { display: none; }
+
+/* walking between places */
+.actor.walking { z-index: 5; }
+.actor.walking .whole { animation: hop .32s ease-in-out infinite; }
+@keyframes hop { 50% { transform: translateY(-3px); } }
+.actor.walking .leg-l { animation: step .32s ease-in-out infinite alternate; }
+.actor.walking .leg-r { animation: step .32s ease-in-out infinite alternate-reverse; }
+@keyframes step { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
+.actor.walking.face-left .fig { transform: scaleX(-1); }
+.actor.walking .bubble { display: none; }
+
+/* poses */
+.pose-wave .arm-r { animation: wave .5s ease-in-out infinite alternate; }
+@keyframes wave { from { transform: rotate(-25deg); } to { transform: rotate(-80deg); } }
+.pose-wave .whole { animation: jump .9s ease-in-out infinite; }
+@keyframes jump { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-6px); } }
+.pose-wave .ring { animation: ring 1.1s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes ring { from { opacity: .9; transform: scale(.5); } to { opacity: 0; transform: scale(1.3); } }
+.pose-wave .mouth { stroke-width: 1.8; }
+
+.pose-build .p-hammer { display: inline; }
+.pose-build .arm-r { animation: hammer .55s cubic-bezier(.5,0,.6,1) infinite alternate; }
+@keyframes hammer { from { transform: rotate(-55deg); } to { transform: rotate(28deg); } }
+.pose-build .p-spark { display: inline; animation: spark .55s steps(1) infinite alternate; }
+@keyframes spark { from { opacity: 0; } to { opacity: 1; } }
+.pose-build .face { transform: translateX(2px); }
+
+.pose-sim .p-phone { display: inline; }
+.pose-sim .arm-l { transform: rotate(-110deg) translate(0, 0); }
+.pose-sim .arm-r { transform: rotate(110deg); }
+.pose-sim .face { transform: translateY(1.5px); }
+.pose-sim .screen { animation: flicker 1.8s steps(1) infinite; }
+
+.pose-wait .leg-r { animation: tap .5s ease-in-out infinite alternate; }
+.actor.long .p-hourglass { display: inline; transform-origin: 56px 11.5px; animation: turn 2.4s ease-in-out infinite; }
+@keyframes turn { 0%, 70% { transform: rotate(0); } 100% { transform: rotate(180deg); } }
+.actor.long .tag .meta { color: var(--needs); font-weight: 650; }
+@keyframes tap { from { transform: rotate(0); } to { transform: rotate(-14deg); } }
+.pose-wait .face { transform: translate(1.5px, -1px); }
+.pose-wait .mouth { d: path("M29 50 L35 50"); }
+
+
+.pose-bucket .p-bucket { display: inline; transform-origin: 11.5px 53px; animation: swing 1.4s ease-in-out infinite alternate; }
+@keyframes swing { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+.pose-bucket .arm-l { transform: rotate(-82deg); }
+.pose-bucket .face { transform: translateX(1.5px); }
+.pose-bucket .whole { animation: fidget 1.4s ease-in-out infinite; }
+@keyframes fidget { 25% { transform: translateY(-2px); } 50% { transform: translateY(0); } }
+
+.pose-read .p-book { display: inline; }
+.pose-read .arm-l { transform: rotate(-115deg); }
+.pose-read .arm-r { transform: rotate(115deg); }
+.pose-read .face { transform: translateY(2px); }
+
+.pose-type .p-laptop { display: inline; }
+.pose-type .arm-l { animation: typeL .3s ease-in-out infinite alternate; }
+.pose-type .arm-r { animation: typeR .3s ease-in-out infinite alternate-reverse; }
+@keyframes typeL { from { transform: rotate(-112deg); } to { transform: rotate(-100deg); } }
+@keyframes typeR { from { transform: rotate(112deg); } to { transform: rotate(100deg); } }
+.pose-type .face { transform: translateY(1.5px); }
+
+.pose-sleep .eye, .pose-doze .eye { animation: none; transform: scaleY(.12); }
+.pose-sleep .p-zzz, .pose-doze .p-zzz { display: inline; }
+.pose-sleep .whole { animation: breathe 3.6s ease-in-out infinite; transform-origin: 32px 74px; }
+@keyframes breathe { 50% { transform: scale(1.03, .96); } }
+.pose-sleep .legs { display: none; }
+.pose-sleep .body-g { transform: translateY(10px); transform-box: view-box; }
+.pose-sleep .hat { transform: translate(44px, 38px) rotate(-38deg); }
+.pose-doze .whole { animation: breathe 3.6s ease-in-out infinite; }
+.pose-doze .face { transform: translateY(2px); }
+.p-zzz text { font: 700 9px ui-rounded, sans-serif; fill: var(--muted); }
+.p-zzz .z { animation: zfloat 3s ease-in-out infinite; opacity: 0; }
+.p-zzz .z2 { animation-delay: 1s; } .p-zzz .z3 { animation-delay: 2s; }
+@keyframes zfloat { 0% { opacity: 0; transform: translate(0, 4px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -8px); } }
+
+.pose-rest .p-cup { display: inline; }
+.pose-rest .arm-r { transform: rotate(-24deg); }
+.pose-rest .eye { animation: none; transform: scaleY(.18) translateY(-4px); }
+.pose-rest .legs { transform: scaleY(.45); transform-origin: 32px 58px; transform-box: view-box; }
+.pose-rest .body-g { transform: translateY(6px); transform-box: view-box; }
+.pose-rest .p-steam { animation: steam 2.4s ease-in-out infinite; }
+@keyframes steam { 0% { opacity: 0; transform: translateY(2px); } 50% { opacity: .8; } 100% { opacity: 0; transform: translateY(-5px); } }
+
+/* ghosts: a resource held by someone who is elsewhere right now */
+.actor.ghost { opacity: .55; width: 72px; }
+.actor.ghost .fig .body { fill: none; stroke: var(--ghost); stroke-width: 1.6; stroke-dasharray: 3 3; }
+.actor.ghost .fig .limb, .actor.ghost .fig .face, .actor.ghost .fig .shadow, .actor.ghost .fig .prop { display: none; }
+.actor.ghost .fig .whole { animation: none; }
+.actor.ghost .tag .name { font-weight: 500; }
+
+/* Everyone list */
+.roll { margin-top: 16px; }
+.roll h2 { font-size: 14px; margin: 0 0 6px; }
+.roll ol { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.roll li { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 2px 10px; padding: 8px 12px 8px 6px; border-top: 1px solid var(--line); align-items: center; }
+.roll li:first-child { border-top: 0; }
+.roll li .fig { width: 32px; height: 38px; overflow: visible; }
+.roll li .fig * { animation: none !important; }
+.roll .what { min-width: 0; }
+.roll .what b { font-weight: 650; }
+.roll .what .lbl { color: var(--muted); font-size: 11.5px; margin-left: 4px; }
+.roll .what .st { display: block; font-size: 12.5px; }
+.roll .what .nt { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roll .when { text-align: right; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.roll .when b { color: var(--ink); font-weight: 600; }
+.roll li.needs { background: var(--needs-soft); }
+.roll li.needs .st { color: var(--needs-ink); font-weight: 650; }
+.roll li.empty { display: block; padding: 12px; color: var(--muted); }
+
+/* Tooltip */
+.tip { position: fixed; z-index: 10; max-width: min(340px, calc(100vw - 24px)); background: var(--tip-bg); color: var(--tip-ink);
+  border-radius: 10px; padding: 8px 10px; font-size: 12.5px; line-height: 1.45; pointer-events: none; box-shadow: 0 6px 24px #0004; }
+.tip b { font-weight: 700; }
+.tip .row { margin-top: 3px; }
+.tip .k { opacity: .7; }
+
+@media (max-width: 520px) {
+  body { padding: 12px; }
+  .actor { width: 80px; }
+  .actor .fig { width: 54px; height: 63px; }
+  .lane { min-height: 104px; min-width: 80px; }
+  .house, .well-art, .desk-art { width: 96px; height: auto; }
+  .bench-art { width: 92px; height: auto; }
+  .place.desk .shelf { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .pose-wave .arm-r { transform: rotate(-70deg); }
+  .pose-wave .ring { opacity: .9; }
+  .pose-build .arm-r { transform: rotate(-20deg); }
+  .pose-build .p-spark { opacity: 1; }
+  .p-zzz .z { opacity: 1; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Session board <span class="board" id="boardName"></span></h1>
+  <div class="conn" id="conn"><span class="dot"></span><span id="connText">connecting…</span></div>
+</header>
+<ul class="chips" id="chips" aria-label="Summary"></ul>
+<p class="notice down" id="offline" role="status" hidden></p>
+<div id="notices"></div>
+<div class="sr" aria-live="polite" id="live"></div>
+
+<main class="world" id="world">
+  <section class="place door outdoor" id="door" aria-labelledby="doorH">
+    <div class="stars night"></div>
+    <h2 id="doorH">Doorstep <span class="sub" id="doorSub">waiting for you</span></h2>
+    <div class="stage">
+      <svg class="art house" width="120" height="132" viewBox="0 0 130 142" aria-hidden="true">
+        <path d="M6 60 L65 14 L124 60 Z" fill="var(--roof)"/>
+        <rect x="16" y="58" width="98" height="80" fill="var(--house)"/>
+        <rect x="24" y="74" width="20" height="20" rx="2" fill="#9fb6c2" class="glass"/>
+        <path d="M24 84 H44 M34 74 V94" stroke="var(--house)" stroke-width="2"/>
+        <path d="M52 138 V98 A15 15 0 0 1 82 98 V138 Z" fill="var(--door)"/>
+        <circle cx="67" cy="99" r="5" class="glass"/>
+        <circle cx="77" cy="119" r="2.2" fill="#e7c25a"/>
+        <circle cx="98" cy="84" r="16" class="glow"/>
+        <rect x="94" y="78" width="8" height="12" rx="2.5" fill="var(--lamp)" stroke="var(--wood-dk)" stroke-width="1.2"/>
+        <rect x="42" y="136" width="50" height="6" rx="1.5" fill="var(--stone)"/>
+      </svg>
+      <div class="lane" id="lane-door" data-empty="Nobody needs you right now"></div>
+    </div>
+  </section>
+
+  <section class="place shop indoor" id="shop" aria-labelledby="shopH">
+    <h2 id="shopH">Workshop <span class="sub" id="shopSub"></span></h2>
+    <div class="stage">
+      <div class="bench-row" id="benchRow"></div>
+      <div class="line-row">
+        <span class="sign" aria-hidden="true">line →</span>
+        <div class="lane" id="lane-line" data-empty="Nobody in line"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="place well outdoor" id="well" aria-labelledby="wellH">
+    <div class="stars night"></div>
+    <h2 id="wellH">Well <span class="sub" id="wellSub"></span></h2>
+    <div class="stage">
+      <div class="lane reset" id="lane-reset"></div>
+      <svg class="art well-art" width="104" height="118" viewBox="0 0 120 136" aria-hidden="true">
+        <path d="M8 28 L60 6 L112 28 Z" fill="var(--roof)"/>
+        <rect x="20" y="26" width="6" height="66" fill="var(--wood-dk)"/>
+        <rect x="94" y="26" width="6" height="66" fill="var(--wood-dk)"/>
+        <rect x="18" y="38" width="84" height="4" rx="2" fill="var(--wood)"/>
+        <line x1="60" y1="42" x2="60" y2="64" stroke="var(--wood-dk)" stroke-width="1.4"/>
+        <path d="M53 64 H67 L65 75 H55 Z" fill="var(--stone-dk)"/>
+        <rect x="14" y="88" width="92" height="40" fill="var(--stone)"/>
+        <path d="M14 100 H106 M14 114 H106 M34 88 V100 M62 88 V100 M86 88 V100 M24 100 V114 M48 100 V114 M74 100 V114 M98 100 V114 M36 114 V128 M60 114 V128 M84 114 V128" stroke="var(--stone-dk)" stroke-width="1.3"/>
+        <ellipse cx="60" cy="88" rx="46" ry="9" fill="var(--stone-dk)"/>
+        <ellipse cx="60" cy="88" rx="38" ry="6" fill="var(--water)"/>
+        <g class="reset-sign">
+          <rect x="81" y="44" width="38" height="18" rx="3" fill="var(--needs-soft)" stroke="var(--needs)" stroke-width="1.5"/>
+          <text x="100" y="57" text-anchor="middle" font-size="10" font-weight="700" fill="var(--needs)">reset?</text>
+        </g>
+      </svg>
+      <div class="lane holders" id="lane-well" data-empty="Nobody is holding it"></div>
+    </div>
+    <div class="foot" id="wellFoot"></div>
+  </section>
+
+  <section class="place desk indoor" id="desk" aria-labelledby="deskH">
+    <svg class="shelf" width="96" height="58" viewBox="0 0 96 58" aria-hidden="true">
+      <rect x="0" y="26" width="96" height="4" fill="var(--wood)"/><rect x="0" y="54" width="96" height="4" fill="var(--wood)"/>
+      <rect x="6" y="8" width="8" height="18" fill="#6f9ccf"/><rect x="15" y="4" width="7" height="22" fill="#d98b5f"/><rect x="23" y="10" width="9" height="16" fill="#86b36f"/>
+      <rect x="34" y="6" width="6" height="20" fill="#b48ad1"/><rect x="58" y="12" width="14" height="14" rx="7" fill="#7aa36a"/>
+      <rect x="8" y="36" width="10" height="18" fill="#e0b84a"/><rect x="19" y="38" width="7" height="16" fill="#6f9ccf"/><rect x="40" y="34" width="8" height="20" fill="#d98b5f"/>
+      <rect x="49" y="40" width="12" height="14" fill="#86b36f"/>
+    </svg>
+    <h2 id="deskH">Study <span class="sub">reading and implementing</span></h2>
+    <div class="stage">
+      <svg class="art desk-art" width="108" height="92" viewBox="0 0 110 94" aria-hidden="true">
+        <path d="M22 50 L14 20 L30 8" fill="none" stroke="#5b6470" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M24 4 L40 2 L38 16 Z" fill="#e0b84a"/><circle cx="37" cy="14" r="9" fill="var(--lamp)" opacity=".35"/>
+        <rect x="16" y="48" width="12" height="4" rx="1" fill="#5b6470"/>
+        <rect x="48" y="40" width="22" height="12" rx="1" fill="#fffdf6" stroke="#b9ae9f"/><rect x="51" y="36" width="20" height="5" rx="1" fill="#f2ebe0" stroke="#b9ae9f"/>
+        <rect x="80" y="40" width="10" height="12" rx="2" fill="#6f9ccf"/><path d="M90 43 Q95 45 90 49" fill="none" stroke="#6f9ccf" stroke-width="1.6"/>
+        <rect x="4" y="52" width="102" height="8" rx="2" fill="var(--wood)"/>
+        <rect x="10" y="60" width="7" height="34" fill="var(--wood-dk)"/><rect x="93" y="60" width="7" height="34" fill="var(--wood-dk)"/>
+        <rect x="64" y="60" width="29" height="18" fill="var(--wood-dk)" opacity=".7"/><rect x="74" y="67" width="9" height="2" rx="1" fill="#e0b84a"/>
+      </svg>
+      <div class="lane" id="lane-desk" data-empty="Nobody at the desk"></div>
+    </div>
+  </section>
+
+  <section class="place garden outdoor" id="garden" aria-labelledby="gardenH">
+    <div class="stars night"></div>
+    <h2 id="gardenH">Garden</h2>
+    <div class="stage">
+      <div class="zone nap">
+        <h3>Nap corner <span id="napHint"></span></h3>
+        <svg class="deco" width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M17 3 A10 10 0 1 0 23 19 A8 8 0 1 1 17 3 Z" fill="#f2d56b"/></svg>
+        <div class="lane" id="lane-nap" data-empty="Everyone has checked in"></div>
+      </div>
+      <div class="zone done">
+        <h3>Done</h3>
+        <svg class="deco" width="30" height="40" viewBox="0 0 30 40" aria-hidden="true"><rect x="13" y="20" width="4" height="20" fill="var(--wood-dk)"/><circle cx="15" cy="15" r="12" fill="#6fa35c"/><circle cx="9" cy="11" r="6" fill="#86b96f"/></svg>
+        <div class="lane" id="lane-garden" data-empty="Nobody's finished yet"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<section class="roll" aria-labelledby="rollH">
+  <h2 id="rollH">Everyone</h2>
+  <ol id="roll"></ol>
+</section>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+
+<script>
+'use strict';
+// ?poll=<ms> polls faster or slower (500 at the least); recordings use it.
+const POLL_MS = Math.max(500, Number(new URLSearchParams(location.search).get('poll')) || 3000);
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+if (params.get('theme') === 'light' || params.get('theme') === 'dark') document.documentElement.dataset.theme = params.get('theme');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function dur(ms) {
+  if (ms == null || !isFinite(ms)) return '';
+  const m = Math.floor(Math.max(0, ms) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m}m`;
+  return `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+const clock = (t) => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+// ---- the characters -------------------------------------------------------
+// Each hat is drawn above (0,0), the top of the head. A badge picks one and it never changes.
+function star(cx, cy, r) {
+  let d = '';
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5; const rr = i % 2 ? r * 0.45 : r;
+    d += `${i ? 'L' : 'M'}${(cx + rr * Math.cos(a)).toFixed(1)} ${(cy + rr * Math.sin(a)).toFixed(1)} `;
+  }
+  return `${d}Z`;
+}
+const STALK = '<line class="stalk" x1="0" y1="1" x2="0" y2="-9"/>';
+const HATS = {
+  bell: '<path d="M-13 2 Q0 -5 13 2" stroke="#7a5a12" stroke-width="2.2" fill="none"/><g><path d="M-8 -2 Q-8 -19 0 -19 Q8 -19 8 -2 L10.5 1 L-10.5 1 Z" fill="#eab52b" stroke="#8d6a12" stroke-width="1.2"/><circle cy="2.6" r="2.4" fill="#8d6a12"/><circle cy="-20.5" r="1.9" fill="#8d6a12"/><path d="M-4 -14 Q-5 -8 -4.5 -4" stroke="#fff6" stroke-width="1.6" fill="none"/></g>',
+  keypad: '<rect x="-11" y="-19" width="22" height="20" rx="4" fill="#5a6b7d" stroke="#36414d" stroke-width="1.2"/>' +
+    [-13.5, -8.5, -3.5].map((y) => [-5.5, 0, 5.5].map((x) => `<circle cx="${x}" cy="${y}" r="1.7" fill="${x === 5.5 && y === -3.5 ? '#7ddc8c' : '#e4ebf2'}"/>`).join('')).join(''),
+  camera: '<rect x="-8" y="-20" width="7" height="4" rx="1" fill="#39424c"/><rect x="-12.5" y="-17" width="25" height="16" rx="3.5" fill="#39424c"/><circle cy="-9" r="5.6" fill="#a9d8f5" stroke="#1b2127" stroke-width="2.2"/><circle cx="-1.6" cy="-10.6" r="1.4" fill="#fff"/><circle cx="8.6" cy="-13.6" r="1.4" fill="#f6d365"/>',
+  note: '<ellipse cx="-3" cy="-4" rx="5.2" ry="3.8" transform="rotate(-20 -3 -4)" fill="#7350c9"/><rect x="1.3" y="-25" width="2.3" height="21" fill="#7350c9"/><path d="M3.6 -25 Q13 -21 10.5 -11 Q9 -17 3.6 -18 Z" fill="#7350c9"/>',
+  star: `${STALK}<path d="${star(0, -16, 9)}" fill="#f2b705" stroke="#b07f00" stroke-width="1.1" stroke-linejoin="round"/>`,
+  heart: `${STALK}<path d="M0 -6 C-10 -12 -9 -23 -2.5 -22 C-1 -21.6 0 -20.5 0 -19 C0 -20.5 1 -21.6 2.5 -22 C9 -23 10 -12 0 -6 Z" fill="#e2486e" stroke="#a82a4b" stroke-width="1.1"/>`,
+  leaf: '<path d="M0 1 Q1 -7 0 -12" stroke="#2f7a3b" stroke-width="2" fill="none"/><path d="M0 -9 Q-13 -12 -11 -22 Q-2 -21 0 -9 Z" fill="#4caf5c"/><path d="M0 -11 Q11 -14 12 -25 Q2 -24 0 -11 Z" fill="#3c9a50"/>',
+  moon: `${STALK}<path d="M3 -26 A10 10 0 1 0 3 -6 A8 8 0 1 1 3 -26 Z" fill="#f2d56b" stroke="#b89a2c" stroke-width="1"/>`,
+  flower: `${STALK}${[0, 72, 144, 216, 288].map((a) => `<ellipse cx="0" cy="-22" rx="3.6" ry="5.4" fill="#f7f1f5" stroke="#d9a8c4" transform="rotate(${a} 0 -16)"/>`).join('')}<circle cy="-16" r="3.4" fill="#f2b705"/>`,
+  key: '<circle cx="0" cy="-18" r="5.2" fill="none" stroke="#c99a2e" stroke-width="2.8"/><path d="M0 -13 V1 M0 -5 H4.5 M0 -1 H3.5" stroke="#c99a2e" stroke-width="2.8" fill="none"/>',
+  flag: '<line class="stalk" x1="-6" y1="1" x2="-6" y2="-25"/><path d="M-5 -25 L12 -19 L-5 -13 Z" fill="#2f7fd6" stroke="#1d5ea8" stroke-width="1"/>',
+  crown: '<path d="M-12 1 L-12 -12 L-6 -6 L0 -16 L6 -6 L12 -12 L12 1 Z" fill="#f0c030" stroke="#a7821a" stroke-width="1.2" stroke-linejoin="round"/><circle cx="0" cy="-4" r="2" fill="#e2486e"/><circle cx="-7" cy="-3" r="1.4" fill="#2f7fd6"/><circle cx="7" cy="-3" r="1.4" fill="#2f7fd6"/>',
+  bolt: `${STALK}<path d="M2 -28 L-7 -14 L-1 -14 L-4 -4 L7 -19 L1 -19 Z" fill="#ffcc1a" stroke="#b48600" stroke-width="1" stroke-linejoin="round"/>`,
+  sun: `${STALK}<circle cy="-17" r="5.5" fill="#ffb41f"/>${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<line x1="0" y1="-25" x2="0" y2="-28" stroke="#ffb41f" stroke-width="2" stroke-linecap="round" transform="rotate(${a} 0 -17)"/>`).join('')}`,
+  drop: `${STALK}<path d="M0 -28 Q8 -18 7 -14 A7 7 0 0 1 -7 -14 Q-8 -18 0 -28 Z" fill="#4aa3df" stroke="#2a74a8" stroke-width="1"/>`,
+};
+const BEANIE = ['#2f7fd6', '#2a9d8f', '#9b5de5', '#e76f51', '#43aa8b', '#f15bb5', '#577590', '#c08a1e'];
+function hatFor(actor) {
+  if (actor.stranger) return '';
+  if (HATS[actor.badge]) return HATS[actor.badge];
+  const c = BEANIE[hash(actor.badge || actor.id) % BEANIE.length];
+  return `<path d="M-14 1 Q-14 -15 0 -15 Q14 -15 14 1 Z" fill="${c}"/><rect x="-15" y="-3" width="30" height="5.5" rx="2.7" fill="${c}" style="filter:brightness(.8)"/><circle cy="-17" r="3.8" fill="${c}" style="filter:brightness(1.15)"/>`;
+}
+
+function figure(actor) {
+  return `<svg class="fig" viewBox="0 0 64 76" aria-hidden="true">
+  <ellipse class="shadow" cx="32" cy="72" rx="15" ry="3"/>
+  <ellipse class="ring" cx="32" cy="72" rx="24" ry="5.5"/>
+  <g class="whole">
+    <g class="prop p-bucket"><path d="M4 62 Q11.5 51 19 62" fill="none" stroke="#4d5863" stroke-width="1.5"/><path d="M3.5 62 H19.5 L17.5 73 H5.5 Z" fill="#8492a0" stroke="#4d5863" stroke-width="1.2"/><path d="M5 66 H18" stroke="#4d5863" stroke-width="1"/></g>
+    <g class="legs"><rect class="limb leg leg-l" x="21.5" y="56" width="7" height="15" rx="3.5"/><rect class="limb leg leg-r" x="35.5" y="56" width="7" height="15" rx="3.5"/></g>
+    <g class="body-g">
+      <g class="arm arm-l"><rect class="limb" x="4" y="42" width="13" height="6.5" rx="3.2"/></g>
+      <rect class="body" x="13" y="26" width="38" height="35" rx="15"/>
+      <g class="face">
+        <ellipse class="eye" cx="26" cy="41" rx="2.6" ry="3.6"/><ellipse class="eye" cx="38" cy="41" rx="2.6" ry="3.6"/>
+        <circle class="cheek" cx="21.5" cy="47" r="2.4"/><circle class="cheek" cx="42.5" cy="47" r="2.4"/>
+        <path class="mouth" d="M29 49 Q32 51.5 35 49"/>
+      </g>
+      <g class="prop p-book"><path d="M18.5 49 L32 52.5 L45.5 49 L45.5 63 L32 66.5 L18.5 63 Z" fill="#3f6fb5"/><path d="M20 49.5 L32 52.5 L44 49.5 L44 61.5 L32 64.5 L20 61.5 Z" fill="#fffdf6"/><path d="M32 52.5 V64.5 M23 53 L29 54.4 M23 56 L29 57.4 M35 54.4 L41 53 M35 57.4 L41 56" stroke="#9a8f80" stroke-width=".9"/></g>
+      <g class="prop p-laptop"><rect x="18" y="47" width="28" height="17" rx="2" fill="#c3cbd3" stroke="#7d8790" stroke-width="1"/><circle cx="32" cy="55.5" r="2" fill="#e9eef2"/><path d="M14 64 H50 L47 68 H17 Z" fill="#9aa3ad"/></g>
+      <g class="prop p-phone"><rect x="25" y="46" width="14" height="20" rx="2.6" fill="#2a2f36"/><rect class="screen" x="26.6" y="48" width="10.8" height="15" rx="1.2" fill="var(--screen-on)"/></g>
+      <g class="arm arm-r"><rect class="limb" x="47" y="42" width="13" height="6.5" rx="3.2"/>
+        <g class="prop p-hammer"><rect x="57" y="43.5" width="12" height="3.2" rx="1.3" fill="#8a5a33"/><rect x="67" y="37" width="6.5" height="16" rx="1.6" fill="#6b7480"/></g>
+        <g class="prop p-cup"><path d="M57 36 H65 L64 44 H58 Z" fill="#fffdf6" stroke="#9a8f80" stroke-width="1"/><path d="M65 38 Q68.5 39.5 64.6 42" fill="none" stroke="#9a8f80" stroke-width="1"/><path class="p-steam" d="M60 33 Q59 30 61 28 M63 33 Q62 30 64 28" stroke="var(--muted)" stroke-width="1" fill="none"/></g>
+      </g>
+      <g class="hat" transform="translate(32 27)"><g>${hatFor(actor)}</g></g>
+    </g>
+    <g class="prop p-spark"><path d="M70 56 l3 -3 M72 60 l4 0 M70 63 l3 3" stroke="#ffb41f" stroke-width="1.6" stroke-linecap="round"/></g>
+    <g class="prop p-hourglass"><path d="M51 4 H61 M51 19 H61 M52.5 4 Q52.5 10 56 11.5 Q52.5 13 52.5 19 M59.5 4 Q59.5 10 56 11.5 Q59.5 13 59.5 19" fill="none" stroke="var(--needs)" stroke-width="1.6" stroke-linecap="round"/><path d="M54 16.5 Q56 13.5 58 16.5 Z" fill="var(--needs)"/></g>
+    <g class="prop p-zzz"><text class="z z1" x="47" y="24">z</text><text class="z z2" x="53" y="16">z</text><text class="z z3" x="59" y="8">Z</text></g>
+  </g>
+</svg>`;
+}
+
+// ---- rendering ------------------------------------------------------------
+const els = new Map();   // actor key -> element
+let snap = null;         // last state
+let skew = 0;            // server clock minus ours
+let lastOk = 0;
+let lastNeeds = new Set();
+const now = () => Date.now() + skew;
+
+// The short line under each character; the full state is in the tooltip and the list.
+const SHORT = {
+  door: () => 'waiting', bench: (a) => (a.pose === 'sim' ? 'sim' : 'build'),
+  line: (a) => `${a.position}${['th', 'st', 'nd', 'rd'][a.position] || 'th'}`,
+  well: (a) => (a.pose === 'bucket' ? 'reset?' : a.pose === 'rest' ? 'done' : 'holding'),
+  nap: (a) => (a.phase ? 'quiet' : 'no word'), garden: () => 'done',
+  desk: (a) => ({ implementing: 'coding', building: 'build?', simulator: 'sim?' }[a.phase] || a.phase || 'no word'),
+};
+
+function laneFor(item) {
+  if (item.ghost) return item.place === 'bench' ? `bench-${item.slot}` : item.role === 'reset' ? 'reset' : 'well';
+  const a = item.actor;
+  if (a.place === 'bench') return `bench-${a.slot}`;
+  if (a.place === 'well') return a.pose === 'bucket' ? 'reset' : 'well';
+  return a.place;
+}
+
+function ensureBenches(count, holders) {
+  const row = $('benchRow');
+  while (row.children.length < count) {
+    const i = row.children.length + 1;
+    const item = document.createElement('div');
+    item.className = 'bench-item';
+    item.innerHTML = `<div class="lane" id="lane-bench-${i}"></div>
+      <figure><svg class="art bench-art" width="118" height="88" viewBox="0 0 120 90" aria-hidden="true">
+        <rect x="40" y="8" width="46" height="30" rx="3" fill="#2d3238"/><rect class="screen" x="43" y="11" width="40" height="23" rx="1.5"/>
+        <g class="glyph"><rect x="55" y="17" width="14" height="4" rx="1" fill="#2d3238"/><rect x="61" y="20" width="3" height="10" rx="1" fill="#2d3238"/></g>
+        <rect x="58" y="38" width="10" height="4" fill="#2d3238"/>
+        <rect x="14" y="31" width="16" height="11" rx="1.5" fill="#6b7480"/><rect x="18" y="27" width="8" height="5" fill="#545b64"/>
+        <rect x="92" y="34" width="14" height="8" rx="2" fill="#d98b5f"/>
+        <rect x="4" y="42" width="112" height="8" rx="2" fill="var(--wood)"/>
+        <rect x="10" y="50" width="7" height="40" fill="var(--wood-dk)"/><rect x="103" y="50" width="7" height="40" fill="var(--wood-dk)"/>
+        <rect x="10" y="72" width="100" height="4" fill="var(--wood-dk)"/>
+      </svg><figcaption><b>Bench ${i}</b> <span class="free"></span></figcaption></figure>`;
+    row.appendChild(item);
+  }
+  [...row.children].forEach((item, idx) => {
+    const n = idx + 1;
+    item.hidden = n > count;
+    const busy = holders.has(n);
+    item.classList.toggle('busy', busy);
+    item.querySelector('.free').textContent = busy ? '' : '· free';
+  });
+}
+
+function makeActor(key, actor, ghost) {
+  const el = document.createElement('div');
+  el.className = 'actor';
+  el.tabIndex = 0;
+  el.dataset.key = key;
+  el.style.setProperty('--d', `${-(hash(key) % 3000) / 1000}s`);
+  el.innerHTML = `<div class="bubble" aria-hidden="true">!</div>${figure(actor)}<div class="tag"><span class="name"></span><span class="meta"></span></div>`;
+  if (ghost) el.classList.add('ghost');
+  if (actor.stranger) el.classList.add('stranger');
+  el.addEventListener('mouseenter', () => { if (!pinned) showTip(el); });
+  el.addEventListener('focus', () => { if (!pinned) showTip(el); });
+  el.addEventListener('mouseleave', () => { if (!pinned) hideTip(); });
+  el.addEventListener('blur', () => { if (!pinned) hideTip(); });
+  // A click or tap keeps the card open until a click elsewhere or Escape.
+  el.addEventListener('click', (e) => { e.stopPropagation(); pinned = pinned === key ? null : key; if (pinned) showTip(el); else hideTip(); });
+  return el;
+}
+
+function setPose(el, pose) {
+  const cls = `pose-${pose}`;
+  if (el.dataset.pose === pose) return;
+  if (el.dataset.pose) el.classList.remove(`pose-${el.dataset.pose}`);
+  el.classList.add(cls);
+  el.dataset.pose = pose;
+}
+
+const PLACE_WORD = { door: 'at the door', bench: 'at a bench', line: 'in line', well: 'at the well', nap: 'napping', garden: 'done', desk: 'at the desk' };
+const PLACE_SHORT = { door: 'door', bench: 'bench', line: 'in line', well: 'well', nap: 'napping', garden: 'done', desk: 'desk' };
+
+function render(s) {
+  $('boardName').textContent = `· ${s.board}`;
+  const byId = new Map(s.actors.map((a) => [a.id, a]));
+  if (s.benches) ensureBenches(s.benches.count, new Set(s.actors.filter((a) => a.place === 'bench').map((a) => a.slot).concat(s.ghosts.filter((g) => g.place === 'bench').map((g) => g.slot))));
+
+  // What should stand where.
+  const items = [];
+  for (const a of s.actors) items.push({ key: a.id, actor: a, ghost: false });
+  for (const g of s.ghosts) {
+    const a = byId.get(g.id);
+    if (a) items.push({ key: `ghost:${g.id}:${g.place}:${g.slot ?? g.role}`, actor: a, ghost: true, place: g.place, slot: g.slot, role: g.role, away: g.away });
+  }
+  const lanes = new Map();
+  for (const it of items) {
+    const lane = laneFor(it);
+    if (!lanes.has(lane)) lanes.set(lane, []);
+    lanes.get(lane).push(it);
+  }
+  const order = (list, fn) => list.sort((x, y) => fn(x) - fn(y) || String(x.key).localeCompare(String(y.key)));
+  if (lanes.has('line')) order(lanes.get('line'), (it) => it.actor.position || 99);
+  // Holders who are here stand nearest the well, oldest hold first; ghosts of those elsewhere behind them.
+  if (lanes.has('well')) order(lanes.get('well'), (it) => (it.ghost ? 1e15 : 0) + (it.actor.holds.find((h) => h.kind === 'lease')?.since || 0));
+
+  // FLIP, first: where everyone is drawn now.
+  const first = new Map();
+  for (const [k, el] of els) first.set(k, el.getBoundingClientRect());
+
+  const wanted = new Set(items.map((it) => it.key));
+  for (const [k, el] of els) if (!wanted.has(k)) { el.remove(); els.delete(k); }
+
+  const laneIds = ['door', 'line', 'well', 'reset', 'desk', 'nap', 'garden'];
+  for (let i = 1; i <= (s.benches ? s.benches.count : 0); i++) laneIds.push(`bench-${i}`);
+  for (const id of laneIds) {
+    const laneEl = $(`lane-${id}`);
+    if (!laneEl) continue;
+    const list = lanes.get(id) || [];
+    list.forEach((it, idx) => {
+      let el = els.get(it.key);
+      if (!el) { el = makeActor(it.key, it.actor, it.ghost); els.set(it.key, el); }
+      const a = it.actor;
+      el._item = it;
+      setPose(el, it.ghost ? 'ghost' : a.pose);
+      el.classList.toggle('stranger', a.stranger);
+      el.classList.toggle('long', !it.ghost && !!a.waitedLong);
+      el.querySelector('.name').textContent = a.title;
+      const since = it.ghost ? null : now() - a.since;
+      el.querySelector('.meta').textContent = it.ghost ? `away · ${PLACE_SHORT[it.away] || it.away}`
+        : `${SHORT[a.place] ? SHORT[a.place](a) : a.place}${since != null ? ` · ${dur(since)}` : ''}`;
+      el.setAttribute('aria-label', it.ghost ? `${a.title}: holds this but is ${PLACE_WORD[it.away] || it.away}` : `${a.title}: ${a.state}, ${dur(since)}`);
+      if (laneEl.children[idx] !== el) laneEl.insertBefore(el, laneEl.children[idx] || null);
+    });
+  }
+
+  // FLIP, last/invert/play: walk from where they were to where they are.
+  for (const [k, el] of els) {
+    const a = first.get(k);
+    if (!a) {
+      if (!reducedMotion.matches) { el.classList.add('arrive'); setTimeout(() => el.classList.remove('arrive'), 700); }
+      continue;
+    }
+    const b = el.getBoundingClientRect();
+    const dx = a.left - b.left; const dy = a.top - b.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+    if (reducedMotion.matches) continue;
+    const ms = Math.round(Math.min(2400, Math.max(450, Math.hypot(dx, dy) * 3.2)));
+    el.style.transition = 'none';
+    el.style.transform = `translate(${dx}px, ${dy}px)`;
+    el.classList.toggle('face-left', dx > 0);
+    el.classList.add('walking');
+    el.getBoundingClientRect();
+    el.style.transition = `transform ${ms}ms cubic-bezier(.4,.1,.4,1)`;
+    el.style.transform = '';
+    clearTimeout(el._walk);
+    el._walk = setTimeout(() => { el.classList.remove('walking', 'face-left'); el.style.transition = ''; }, ms + 60);
+  }
+
+  renderChrome(s);
+  renderRoll(s);
+  if (!$('tip').hidden && tipFor) { if (els.get(tipFor)) showTip(els.get(tipFor)); else unpin(); }
+}
+
+function renderChrome(s) {
+  const door = s.actors.filter((a) => a.place === 'door');
+  const line = s.actors.filter((a) => a.place === 'line');
+  const reset = s.database ? s.database.reset : null;
+  const resetter = reset && s.actors.find((a) => a.label === reset.label);
+  $('door').classList.toggle('calling', door.length > 0);
+  $('doorSub').textContent = door.length ? `${door.length} waiting for you` : 'waiting for you';
+  // The workshop and the well only appear when their resource is configured.
+  $('shop').hidden = !s.benches;
+  $('well').hidden = !s.database;
+  if (s.benches) $('shopSub').textContent = `${s.benches.name} ${s.benches.busy}/${s.benches.count} busy${line.length ? ` · ${line.length} in line` : ''}`;
+  if (s.database) {
+    $('well').classList.toggle('reset-wanted', !!reset);
+    $('wellSub').textContent = `${s.database.name} · ${s.database.holders} holding`;
+    $('lane-well').dataset.empty = `Nobody is holding the ${s.database.name.toLowerCase()}`;
+    $('wellFoot').textContent = [
+      reset ? `Reset wanted by ${resetter ? resetter.title : reset.label} for ${dur(now() - reset.since)}${resetter && resetter.waitingOn.length ? `, waiting on ${resetter.waitingOn.length}` : ''}.` : '',
+      lastReset(s.database.lastReset, s),
+    ].filter(Boolean).join(' ');
+  }
+  const silent = s.actors.filter((a) => a.place === 'nap').length;
+  $('napHint').textContent = silent ? `· quiet ${Math.round(s.staleAfterS / 60)}m+` : '';
+
+  const chips = [];
+  if (door.length) chips.push(`<li class="chip needs">${door.length} need${door.length === 1 ? 's' : ''} you: ${esc(door.map((a) => a.title).join(', '))}</li>`);
+  const longest = line.length ? Math.max(...line.map((a) => now() - a.since)) : 0;
+  if (s.benches) chips.push(`<li class="chip">${esc(s.benches.name)} <b>${s.benches.busy}/${s.benches.count}</b>${line.length ? ` · <b>${line.length}</b> in line, longest <b>${dur(longest)}</b>` : ''}</li>`);
+  if (s.database) chips.push(`<li class="chip">${esc(s.database.name)} <b>${s.database.holders}</b> holding${reset ? ` · reset wanted <b>${dur(now() - reset.since)}</b>` : ''}</li>`);
+  if (silent) chips.push(`<li class="chip">${silent} quiet</li>`);
+  const done = s.actors.filter((a) => a.place === 'garden').length;
+  if (done) chips.push(`<li class="chip">${done} done</li>`);
+  $('chips').innerHTML = chips.join('');
+  $('notices').innerHTML = s.warnings.map((w) => `<p class="notice">${esc(w)}</p>`).join('');
+
+  document.title = door.length ? `(${door.length}) Session board · ${s.board}` : `Session board · ${s.board}`;
+  const fill = door.length ? '%23d9480f' : '%23d9775a';
+  $('favicon').href = `data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="5" fill="${fill}"/><circle cx="6" cy="8" r="1.2" fill="%232a2521"/><circle cx="10" cy="8" r="1.2" fill="%232a2521"/></svg>`;
+
+  const needs = new Set(door.map((a) => a.id));
+  const fresh = door.filter((a) => !lastNeeds.has(a.id));
+  if (fresh.length && snap) $('live').textContent = `${fresh.map((a) => a.title).join(', ')} ${fresh.length === 1 ? 'is' : 'are'} waiting for you.`;
+  lastNeeds = needs;
+}
+
+function lastReset(r, s) {
+  if (!r) return '';
+  if (typeof r !== 'object' || !r.at) return `Last reset ${r.text || r}.`;
+  const who = s.actors.find((a) => a.label === r.by);
+  return `Last reset ${r.at.slice(11, 16)} by ${who ? who.title : r.by}${r.branch ? ` (${r.branch})` : ''}.`;
+}
+
+const URGENCY = { door: 0, well: 1, bench: 2, line: 3, nap: 4, desk: 5, garden: 6 };
+function renderRoll(s) {
+  const rows = [...s.actors].sort((x, y) => (URGENCY[x.place] - URGENCY[y.place]) || ((x.pose === 'bucket' ? 0 : 1) - (y.pose === 'bucket' ? 0 : 1)) || ((x.position || 0) - (y.position || 0)) || x.since - y.since);
+  $('rollH').textContent = `Everyone (${s.actors.length})`;
+  if (!rows.length) { $('roll').innerHTML = '<li class="empty">Nobody on this board yet.</li>'; return; }
+  $('roll').innerHTML = rows.map((a) => {
+    const held = a.holds.filter((h) => h.kind === 'lease' && a.place !== 'well').length ? ` · also holds the ${s.database.name.toLowerCase()}` : '';
+    const bench = a.holds.find((h) => h.kind === 'bench' && a.place !== 'bench');
+    const note = a.note ? `“${a.note}”` : a.holds.find((h) => h.kind === 'lease')?.detail || '';
+    return `<li class="${a.place === 'door' ? 'needs' : ''}" data-key="${esc(a.id)}">
+      ${figure(a).replace('class="fig"', `class="fig${a.stranger ? ' stranger' : ''}"`)}
+      <div class="what"><b>${esc(a.title)}</b><span class="lbl">${esc(a.stranger ? `${a.label} · not on this board` : a.label)}</span>
+        <span class="st">${esc(a.state)}${held}${bench ? ` · also holds bench ${bench.slot}` : ''}${a.says ? ` · says ${esc(a.says)}` : ''}</span>
+        ${note ? `<span class="nt">${esc(note)}</span>` : ''}</div>
+      <div class="when"><b>${dur(now() - a.since)}</b>${a.heardAgo != null ? `<br>heard ${dur(a.heardAgo)}${a.heardAgo >= 60000 ? ' ago' : ''}` : ''}</div>
+    </li>`;
+  }).join('');
+}
+
+// ---- tooltip --------------------------------------------------------------
+let tipFor = null;
+let pinned = null;
+function showTip(el) {
+  const it = el._item; if (!it) return;
+  const a = it.actor;
+  tipFor = el.dataset.key;
+  const rows = [];
+  rows.push(`<b>${esc(a.title)}</b> <span class="k">${esc(a.label)}</span>`);
+  if (it.ghost) rows.push(`<div class="row">Holds this ${it.place === 'bench' ? `bench (${it.slot})` : `${snap.database.name.toLowerCase()} hold`} but is ${esc(PLACE_WORD[it.away] || it.away)}.</div>`);
+  rows.push(`<div class="row">${esc(a.state)} · ${dur(now() - a.since)}${a.since ? ` (since ${clock(a.since)})` : ''}</div>`);
+  if (a.phase) rows.push(`<div class="row"><span class="k">Says</span> ${esc(a.phase)}${a.note ? ` — “${esc(a.note)}”` : ''} · heard ${dur(a.heardAgo)}${a.heardAgo >= 60000 ? ' ago' : ''}${a.silent ? ' (quiet)' : ''}</div>`);
+  else if (!a.stranger) rows.push('<div class="row"><span class="k">Says</span> nothing yet</div>');
+  for (const h of a.holds) {
+    const what = h.kind === 'bench' ? `Bench ${h.slot}` : h.kind === 'lease' ? `${snap.database.name} hold` : h.kind === 'reset' ? 'Reset request' : 'Waiting for a bench';
+    rows.push(`<div class="row"><span class="k">${what}</span> since ${clock(h.since)}${h.detail ? ` — ${esc(h.detail)}` : ''}</div>`);
+  }
+  if (a.waitingOn.length) rows.push(`<div class="row"><span class="k">Waiting on</span> ${esc(a.waitingOn.map((l) => (snap.actors.find((x) => x.label === l) || { title: l }).title).join(', '))}</div>`);
+  if (a.stranger) rows.push('<div class="row k">Not on this board’s roster.</div>');
+  const tip = $('tip');
+  tip.innerHTML = rows.join('');
+  tip.hidden = false;
+  const r = el.getBoundingClientRect(); const t = tip.getBoundingClientRect();
+  let x = r.left + r.width / 2 - t.width / 2; x = Math.max(8, Math.min(x, innerWidth - t.width - 8));
+  let y = r.top - t.height - 8; if (y < 8) y = r.bottom + 8;
+  tip.style.left = `${x}px`; tip.style.top = `${y}px`;
+}
+function hideTip() { $('tip').hidden = true; tipFor = null; }
+function unpin() { pinned = null; hideTip(); }
+addEventListener('scroll', unpin, { passive: true });
+addEventListener('resize', unpin);
+document.addEventListener('click', unpin);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') unpin(); });
+
+// ---- polling --------------------------------------------------------------
+async function tick() {
+  try {
+    const ctl = new AbortController();
+    const abort = setTimeout(() => ctl.abort(), 2500);
+    const res = await fetch('/api/state', { cache: 'no-store', signal: ctl.signal });
+    clearTimeout(abort);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const s = await res.json();
+    skew = s.now - Date.now();
+    render(s);
+    snap = s; lastOk = Date.now();
+    $('conn').classList.remove('down');
+  } catch (e) {
+    if (e.name !== 'AbortError' && !(e instanceof TypeError && /fetch/i.test(e.message))) console.error('session board:', e);
+    $('conn').classList.add('down');
+  }
+  updateConn();
+  // A hidden tab checks in less often; showing it again fetches at once.
+  clearTimeout(timer);
+  timer = setTimeout(tick, document.hidden ? POLL_MS * 5 : POLL_MS);
+}
+let timer = null;
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { clearTimeout(timer); tick(); } });
+function updateConn() {
+  const ago = lastOk ? Math.round((Date.now() - lastOk) / 1000) : null;
+  const down = $('conn').classList.contains('down');
+  $('connText').textContent = down ? (lastOk ? `server not answering · last update ${clock(lastOk)}` : 'server not answering') : `live · updated ${ago}s ago`;
+  const board = snap ? snap.board : '<name>';
+  $('offline').hidden = !down;
+  $('offline').textContent = `The board server isn't answering, so this scene may be out of date${lastOk ? ` (last update ${clock(lastOk)})` : ''}. Start it again with: scripts/session-board/board.sh serve --board ${board}`;
+}
+setInterval(updateConn, 1000);
+tick();
+</script>
+</body>
+</html>

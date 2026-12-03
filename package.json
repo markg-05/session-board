@@ -1,0 +1,41 @@
+{
+  "name": "session-board",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A tiny animated village that shows what your Claude Code sessions are doing, and which shared resources they are waiting on.",
+  "keywords": [
+    "claude-code",
+    "ai-agents",
+    "multi-agent",
+    "developer-tools",
+    "dashboard",
+    "visualization",
+    "zero-dependencies"
+  ],
+  "license": "MIT",
+  "author": "Mark George",
+  "homepage": "https://github.com/markg-05/session-board#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/markg-05/session-board.git"
+  },
+  "bugs": {
+    "url": "https://github.com/markg-05/session-board/issues"
+  },
+  "type": "module",
+  "bin": {
+    "session-board": "bin/session-board"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "web/"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "demo": "demo/demo.sh"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
