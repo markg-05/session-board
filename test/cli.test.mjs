@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../src/config.mjs';
+import { DEFAULT_CLAUDE_DIR } from '../src/claude.mjs';
 
 const BIN = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'session-board');
 
@@ -117,6 +118,10 @@ test('config paths starting with ~/ resolve to the home folder', () => {
   const c = loadConfig({ SESSION_BOARD_CONFIG: file });
   assert.equal(c.lease.dir, path.join(os.homedir(), 'some-lease'));
   assert.equal(c.slots, null);
+  fs.writeFileSync(file, JSON.stringify({ claudeSessions: true }));
+  assert.equal(loadConfig({ SESSION_BOARD_CONFIG: file }).claudeDir, DEFAULT_CLAUDE_DIR);
+  fs.writeFileSync(file, JSON.stringify({ claudeSessions: false }));
+  assert.equal(loadConfig({ SESSION_BOARD_CONFIG: file }).claudeDir, null);
   fs.writeFileSync(file, '{ not json');
   assert.throws(() => loadConfig({ SESSION_BOARD_CONFIG: file }), /config\.json/);
   fs.rmSync(dir, { recursive: true });

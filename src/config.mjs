@@ -40,7 +40,9 @@ export function loadConfig(env = process.env) {
   const resources = raw.resources || {};
   const slotsDir = env.SESSION_BOARD_SLOTS_DIR ?? resources.slots?.dir;
   const leaseDir = env.SESSION_BOARD_LEASE_DIR ?? resources.lease?.dir;
-  const claudeDir = env.SESSION_BOARD_CLAUDE_DIR ?? (raw.claudeSessions === false ? '' : raw.claudeSessions || DEFAULT_CLAUDE_DIR);
+  // false turns discovery off; true, or no setting, reads the app's usual folder.
+  const fromFile = raw.claudeSessions === false ? '' : typeof raw.claudeSessions === 'string' ? raw.claudeSessions : DEFAULT_CLAUDE_DIR;
+  const claudeDir = env.SESSION_BOARD_CLAUDE_DIR ?? fromFile;
   const resource = (r, dir, name) => ({ dir: expand(dir), name: r?.name || name, project: r?.project ? expand(r.project) : null });
   return {
     file,

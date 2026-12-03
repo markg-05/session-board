@@ -241,7 +241,7 @@ Settings:
 | What | Default | Override |
 | --- | --- | --- |
 | Config file | `~/.config/session-board/config.json` | `SESSION_BOARD_CONFIG` |
-| Claude app session records | `~/Library/Application Support/Claude/claude-code-sessions` | `SESSION_BOARD_CLAUDE_DIR`, or `"claudeSessions"` (`false` turns it off) |
+| Claude app session records | `~/Library/Application Support/Claude/claude-code-sessions` | `SESSION_BOARD_CLAUDE_DIR`, or `"claudeSessions"`: a folder, `true`, or `false` to turn it off |
 | Rosters and reported phases | `~/Library/Caches/session-board` | `SESSION_BOARD_DIR` or `"stateDir"` |
 | Slots folder | none | `SESSION_BOARD_SLOTS_DIR` (`""` turns it off) |
 | Lease folder | none | `SESSION_BOARD_LEASE_DIR` (`""` turns it off) |
